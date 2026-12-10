@@ -17,6 +17,10 @@ jobs:
     steps:
       - name: Checkout project configuration
         uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          fetch-depth: 1
+          submodules: false
 
       - name: Fetch Winlator engine and pinned submodules
         run: |
