@@ -15,12 +15,9 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 120
     steps:
-      - name: Checkout project configuration
-        uses: actions/checkout@v4
-        with:
-          ref: refs/heads/main
-          fetch-depth: 1
-          submodules: false
+      # The workflow builds upstream Winlator directly. This repository uses
+      # Git SHA-256 object format, which actions/checkout currently cannot fetch
+      # with the runner's SHA-1 client; no local project files are needed here.
 
       - name: Fetch Winlator engine and pinned submodules
         run: |
