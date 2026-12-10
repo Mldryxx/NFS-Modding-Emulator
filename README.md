@@ -1,4 +1,4 @@
-# NFS Modding Emulator — Android foundation 0.1.0
+# NFS Modding Emulator — Android foundation 0.2.0
 
 This is the initial native Android shell, not a completed Windows emulator.
 
