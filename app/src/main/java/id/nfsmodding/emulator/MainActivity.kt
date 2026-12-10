@@ -12,6 +12,8 @@ import android.widget.TextView
 import android.widget.Toast
 import android.widget.EditText
 import android.view.inputmethod.InputMethodManager
+import android.view.PointerIcon
+import android.view.MotionEvent
 import android.content.Context
 import java.io.File
 
@@ -115,12 +117,44 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(-2, dp(42)))
         taskbar.addView(text("NFS Modding Emulator", 12f, true),
             LinearLayout.LayoutParams(0, -2, 1f))
+        taskbar.addView(button("⌖ Mouse") { showMouseHelp() },
+            LinearLayout.LayoutParams(-2, dp(42)))
         taskbar.addView(button("⌨ Keyboard") { showAndroidKeyboard() },
             LinearLayout.LayoutParams(-2, dp(42)))
         taskbar.addView(text("ARM64  •  Android", 10f))
         desktop.addView(taskbar, android.widget.FrameLayout.LayoutParams(-1, dp(50),
             android.view.Gravity.BOTTOM))
+        desktop.isFocusable = true
+        desktop.isFocusableInTouchMode = true
+        desktop.setOnHoverListener { view, event ->
+            if (event.action == MotionEvent.ACTION_HOVER_ENTER ||
+                event.action == MotionEvent.ACTION_HOVER_MOVE) {
+                view.pointerIcon = PointerIcon.getSystemIcon(this, PointerIcon.TYPE_ARROW)
+            }
+            false
+        }
+        desktop.setOnGenericMotionListener { view, event ->
+            if (event.isFromSource(android.view.InputDevice.SOURCE_MOUSE)) {
+                view.pointerIcon = PointerIcon.getSystemIcon(this, PointerIcon.TYPE_ARROW)
+            }
+            false
+        }
         setContentView(desktop)
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.isFromSource(android.view.InputDevice.SOURCE_MOUSE)) {
+            window.decorView.pointerIcon = PointerIcon.getSystemIcon(this, PointerIcon.TYPE_ARROW)
+        }
+        return super.dispatchGenericMotionEvent(event)
+    }
+
+    private fun showMouseHelp() {
+        base("Mouse & Pointer")
+        content.addView(text("Kursor panah seperti Windows akan digunakan saat mouse USB atau Bluetooth, touchpad, atau mouse eksternal tersambung ke Android.", 14f))
+        content.addView(text("Klik kiri, klik kanan, roda gulir, dan gerakan mouse diterima melalui sistem pointer Android. Bentuk kursor akan mengikuti kontrol pointer yang digunakan.", 13f))
+        content.addView(text("Pada layar sentuh, interaksi sentuh tetap tersedia. Mode touchpad virtual untuk menggerakkan kursor di layar akan ditambahkan pada tahap integrasi jendela Wine.", 12f))
+        content.addView(button("Kembali ke Desktop") { buildHome() })
     }
 
     private fun showAndroidKeyboard() {
