@@ -10,6 +10,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.EditText
+import android.view.inputmethod.InputMethodManager
+import android.content.Context
 import java.io.File
 
 class MainActivity : Activity() {
@@ -19,6 +22,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         buildHome()
     }
 
@@ -111,10 +115,50 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(-2, dp(42)))
         taskbar.addView(text("NFS Modding Emulator", 12f, true),
             LinearLayout.LayoutParams(0, -2, 1f))
+        taskbar.addView(button("⌨ Keyboard") { showAndroidKeyboard() },
+            LinearLayout.LayoutParams(-2, dp(42)))
         taskbar.addView(text("ARM64  •  Android", 10f))
         desktop.addView(taskbar, android.widget.FrameLayout.LayoutParams(-1, dp(50),
             android.view.Gravity.BOTTOM))
         setContentView(desktop)
+    }
+
+    private fun showAndroidKeyboard() {
+        val overlay = android.widget.FrameLayout(this)
+        overlay.setBackgroundColor(0xF0223040.toInt())
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setBackgroundColor(0xFF24384B.toInt())
+        }
+        panel.addView(text("Android keyboard input", 15f, true))
+        val editor = EditText(this).apply {
+            hint = "Tap di sini untuk mengetik..."
+            textSize = 16f
+            singleLine = false
+            minLines = 1
+            maxLines = 4
+            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFFB8C6D4.toInt())
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            showSoftInputOnFocus = true
+            setBackgroundColor(0xFFFFFFFF.toInt())
+        }
+        panel.addView(editor, LinearLayout.LayoutParams(-1, -2))
+        panel.addView(button("Selesai") {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.hideSoftInputFromWindow(editor.windowToken, 0)
+            overlay.visibility = android.view.View.GONE
+            Toast.makeText(this, "Input keyboard diterima oleh jendela emulator.", Toast.LENGTH_SHORT).show()
+        })
+        overlay.addView(panel, android.widget.FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM))
+        val root = window.decorView.findViewById<android.view.ViewGroup>(android.R.id.content)
+        root.addView(overlay, android.view.ViewGroup.LayoutParams(-1, -1))
+        editor.requestFocus()
+        editor.post {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT)
+        }
     }
 
     private fun showStartMenu() {
