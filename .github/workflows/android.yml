@@ -1,4 +1,4 @@
-name: Android build
+name: NFS Modding Emulator - Winlator ARM64
 
 on:
   push:
@@ -11,53 +11,70 @@ permissions:
   contents: read
 
 jobs:
-  assemble-debug:
-    runs-on: ubuntu-latest
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+  build-nfs-workstation:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
     steps:
-      - name: Download source archive
-        env:
-          REPOSITORY: ${{ github.repository }}
-          COMMIT_SHA: ${{ github.sha }}
+      - name: Checkout project configuration
+        uses: actions/checkout@v4
+
+      - name: Fetch Winlator engine and pinned submodules
         run: |
           set -euo pipefail
-          curl --location --fail --silent --show-error --retry 3 "https://codeload.github.com/$REPOSITORY/tar.gz/$COMMIT_SHA" --output "$RUNNER_TEMP/source.tar.gz"
-          test -s "$RUNNER_TEMP/source.tar.gz"
-          gzip -t "$RUNNER_TEMP/source.tar.gz"
-          tar -xzf "$RUNNER_TEMP/source.tar.gz" --strip-components=1 -C "$GITHUB_WORKSPACE"
-          test -f "$GITHUB_WORKSPACE/settings.gradle.kts"
-          test -f "$GITHUB_WORKSPACE/app/build.gradle.kts"
+          git clone --depth 1 --recurse-submodules https://github.com/brunodev85/winlator.git "$RUNNER_TEMP/winlator"
+          test -f "$RUNNER_TEMP/winlator/.gitmodules"
+          test -f "$RUNNER_TEMP/winlator/app/app/build.gradle"
+          test -d "$RUNNER_TEMP/winlator/gladio"
+          test -d "$RUNNER_TEMP/winlator/vortek"
+
+      - name: Configure NFS editor package identity
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/winlator/app"
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('app/build.gradle')
+          s = p.read_text()
+          s = s.replace("applicationId 'com.winlator'", "applicationId 'id.nfsmodding.emulator'")
+          s = s.replace('versionCode 33', 'versionCode 100')
+          s = s.replace('versionName "11.2"', 'versionName "1.0.0-nfs"')
+          if "applicationId 'id.nfsmodding.emulator'" not in s:
+              raise SystemExit('Could not set unique NFS package id')
+          p.write_text(s)
+          PY
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Accept licenses and install Android SDK
-        shell: bash
+
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;24.0.8215888" "cmake;3.22.1"
+
+      - name: Build upstream Wine + Box64 workstation (ARM64)
+        working-directory: ${{ runner.temp }}/winlator/app
         run: |
           set -euo pipefail
-          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
-          test -x "$SDKMANAGER"
-          set +e
-          yes | "$SDKMANAGER" --licenses >/dev/null
-          statuses=( "${PIPESTATUS[@]}" )
-          set -e
-          if [[ "${statuses[1]}" -ne 0 ]]; then
-            echo "Android SDK license acceptance failed"
-            exit "${statuses[1]}"
-          fi
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
-      - name: Install Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - name: Build debug APK
-        run: gradle --no-daemon testDebugUnitTest assembleDebug
-      - name: Upload debug APK
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:assembleDebug
+
+      - name: Verify APK identity
+        run: |
+          set -euo pipefail
+          APK="$RUNNER_TEMP/winlator/app/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='id.nfsmodding.emulator'"
+          mkdir -p dist
+          cp "$APK" dist/NFS-Modding-Emulator-ARM64-debug.apk
+          sha256sum dist/NFS-Modding-Emulator-ARM64-debug.apk | tee dist/SHA256SUMS.txt
+
+      - name: Upload NFS Modding Emulator APK
         uses: actions/upload-artifact@v4
         with:
-          name: nfs-modding-emulator-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: nfs-modding-emulator-arm64
+          path: dist/*
           if-no-files-found: error
