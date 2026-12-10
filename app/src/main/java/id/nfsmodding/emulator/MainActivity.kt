@@ -99,22 +99,30 @@ class MainActivity : Activity() {
                 buildHome()
             }
             1002 -> {
-                try {
-                    val installed = RuntimePackageInstaller.install(
-                        contentResolver, uri, File(noBackupFilesDir, "runtimes")
-                    )
-                    prefs.edit()
-                        .putString("runtime_package_summary", installed.info.summary())
-                        .putString("runtime_package_path", installed.directory.absolutePath)
-                        .apply()
-                    Toast.makeText(this, "Paket runtime berhasil dipasang", Toast.LENGTH_LONG).show()
-                    showRuntimes()
-                } catch (error: Exception) {
-                    Toast.makeText(
-                        this, "Paket ditolak: ${error.message ?: "format tidak valid"}", Toast.LENGTH_LONG
-                    ).show()
-                    showRuntimes()
-                }
+                Toast.makeText(this, "Pemeriksaan dan pemasangan runtime dimulai", Toast.LENGTH_SHORT).show()
+                Thread({
+                    val result = runCatching {
+                        RuntimePackageInstaller.install(
+                            contentResolver, uri, File(noBackupFilesDir, "runtimes")
+                        )
+                    }
+                    runOnUiThread {
+                        result.onSuccess { installed ->
+                            prefs.edit()
+                                .putString("runtime_package_summary", installed.info.summary())
+                                .putString("runtime_package_path", installed.directory.absolutePath)
+                                .apply()
+                            Toast.makeText(this, "Paket runtime berhasil dipasang", Toast.LENGTH_LONG).show()
+                            showRuntimes()
+                        }.onFailure { error ->
+                            Toast.makeText(
+                                this, "Paket ditolak: ${error.message ?: "format tidak valid"}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            showRuntimes()
+                        }
+                    }
+                }, "runtime-package-install").start()
             }
         }
     }
