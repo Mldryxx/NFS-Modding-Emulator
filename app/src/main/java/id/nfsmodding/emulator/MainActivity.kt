@@ -15,6 +15,7 @@ import java.io.File
 class MainActivity : Activity() {
     private lateinit var content: LinearLayout
     private val prefs by lazy { getSharedPreferences("nfs_modding", MODE_PRIVATE) }
+    private var binAnalysisReport: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -180,6 +181,22 @@ class MainActivity : Activity() {
         startActivityForResult(intent, 1003)
     }
 
+    private fun analyzeBin() {
+        val source = prefs.getString("bin_workspace_file", null)?.let(::File)
+        if (source == null || !source.isFile) {
+            Toast.makeText(this, "Impor BIN terlebih dahulu.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        Toast.makeText(this, "Analisis struktur dimulai…", Toast.LENGTH_SHORT).show()
+        Thread({
+            val result = runCatching { BinStructureParser.analyze(source).report() }
+            runOnUiThread {
+                result.onSuccess { report -> binAnalysisReport = report; showBin() }
+                    .onFailure { error -> Toast.makeText(this, "Analisis gagal: ${error.message}", Toast.LENGTH_LONG).show() }
+            }
+        }, "bin-structure-scan").start()
+    }
+
     private fun exportBin() {
         val name = prefs.getString("bin_workspace_name", "nfs_archive.bin") ?: "nfs_archive.bin"
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
@@ -194,11 +211,16 @@ class MainActivity : Activity() {
         base("Native BIN Workspace")
         content.addView(text("Impor dan ekspor arsip NFS secara streaming. File asli tidak disentuh; salinan kerja disimpan di ruang privat aplikasi."))
         content.addView(button("Pilih / impor file BIN") { chooseBin() })
+        content.addView(button("Analisis struktur BIN") { analyzeBin() })
         val file = prefs.getString("bin_workspace_file", null)?.let(::File)
         if (file != null && file.isFile) {
             content.addView(text("FILE AKTIF", 12f, true))
             content.addView(text(file.name, 17f, true))
             content.addView(text(prefs.getString("bin_workspace_summary", "") ?: "", 12f))
+            binAnalysisReport?.let { report ->
+                content.addView(text("HASIL ANALISIS STRUKTUR", 12f, true))
+                content.addView(text(report, 12f))
+            }
             val backup = prefs.getString("bin_workspace_backup", null)
             content.addView(text(if (backup != null && File(backup).isFile) "Backup workspace tersedia: ${File(backup).name}" else "File asli tetap aman; belum ada salinan lama yang perlu dicadangkan.", 12f))
             content.addView(button("Ekspor salinan BIN") { exportBin() })
