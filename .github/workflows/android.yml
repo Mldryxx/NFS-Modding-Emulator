@@ -13,6 +13,9 @@ permissions:
 jobs:
   assemble-debug:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - name: Download source archive
         env:
@@ -21,10 +24,10 @@ jobs:
           COMMIT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          curl --location --fail --silent --show-error --retry 3 \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$REPOSITORY/tarball/$COMMIT_SHA" \
+          curl --location --fail --silent --show-error --retry 3 \\
+            -H "Authorization: Bearer $GH_TOKEN" \\
+            -H "Accept: application/vnd.github+json" \\
+            "https://api.github.com/repos/$REPOSITORY/tarball/$COMMIT_SHA" \\
             -o "$RUNNER_TEMP/source.tar.gz"
           test -s "$RUNNER_TEMP/source.tar.gz"
           gzip -t "$RUNNER_TEMP/source.tar.gz"
@@ -36,10 +39,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-      - name: Install Android SDK components
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+      - name: Accept licenses and install Android SDK
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
