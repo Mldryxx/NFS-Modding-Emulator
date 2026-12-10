@@ -56,7 +56,7 @@ class MainActivity : Activity() {
     private fun buildHome() {
         base("Modding Center")
         content.addView(text("Lingkungan editing NFS untuk Android", 15f))
-        content.addView(text("Tahap 0.3 • Runtime package installation", 12f))
+        content.addView(text("Tahap 0.4 • Native BIN workspace", 12f))
         content.addView(button("Pilih folder kerja NFS") { chooseFolder() })
         content.addView(text("TOOLS", 12f, true))
         content.addView(button("BIN Workspace  ·  Native ARM64") { showBin() })
@@ -267,7 +267,7 @@ class MainActivity : Activity() {
         base("Penyimpanan & Backup")
         val saved = prefs.getString("work_tree", null)
         content.addView(text(if (saved == null) "Folder kerja belum dipilih." else "Folder kerja tersimpan melalui Android Storage Access Framework."))
-        content.addView(text("Mesin file berikutnya: streaming I/O, temporary output, verifikasi hash, backup sebelum modifikasi, dan pemulihan setelah gagal."))
+        content.addView(text("BIN Workspace sudah memakai streaming I/O, SHA-256, salinan kerja privat, backup salinan lama, dan ekspor byte-preserving. File asli di folder game belum dimodifikasi."))
         content.addView(button("Pilih / ganti folder") { chooseFolder() })
         content.addView(button("Kembali") { buildHome() })
     }
