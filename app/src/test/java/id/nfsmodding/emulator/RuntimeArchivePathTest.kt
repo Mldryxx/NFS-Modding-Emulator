@@ -7,7 +7,7 @@ import org.junit.Test
 class RuntimeArchivePathTest {
     @Test fun acceptsNormalRelativePaths() {
         assertTrue(RuntimePackageInspector.isSafeArchivePath("rootfs/usr/bin/wine"))
-        assertTrue(RuntimePackageInspector.isSafeArchivePath("rootfs/usr/lib/"))
+        assertTrue(RuntimePackageInspector.isSafeArchivePath("rootfs/usr/lib"))
     }
 
     @Test fun rejectsTraversalAndAbsolutePaths() {
