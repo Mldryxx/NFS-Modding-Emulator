@@ -117,6 +117,44 @@ class MainActivity : Activity() {
         setContentView(desktop)
     }
 
+    private fun showStartMenu() {
+        base("Start Menu")
+        content.addView(button("This PC / Drive C:") { showCDrive() })
+        content.addView(button("File Manager") { showStorage() })
+        content.addView(button("Install Windows application (.EXE)") { chooseExe() })
+        content.addView(button("BIN Workspace") { showBin() })
+        content.addView(button("System Settings") { showSettings() })
+        content.addView(button("Back to Desktop") { buildHome() })
+    }
+
+    private fun chooseExe() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/x-msdownload", "application/octet-stream"))
+        }
+        startActivityForResult(intent, 1005)
+    }
+
+    private fun showCDrive() {
+        base("This PC  >  C:")
+        content.addView(text("Windows virtual drive", 17f, true))
+        content.addView(text("Program Files\nProgram Files (x86)\nusers\\default\\Desktop\nusers\\default\\Downloads", 14f))
+        val pending = prefs.getString("pending_exe_name", null)
+        content.addView(text(if (pending == null) "Belum ada installer EXE dipilih." else "Installer terakhir: $pending", 12f))
+        content.addView(button("Pilih installer .EXE") { chooseExe() })
+        content.addView(text("Eksekusi EXE belum tersedia sampai Wine/Box64 terintegrasi.", 12f))
+        content.addView(button("Back to Desktop") { buildHome() })
+    }
+
+    private fun showSettings() {
+        base("System Settings")
+        content.addView(text("Device: Android ARM64"))
+        content.addView(text("Profile: NFS modding utilities"))
+        content.addView(text("Runtime Windows akan dikelola internal aplikasi. Pengguna tidak perlu mengimpor ZIP runtime.", 13f))
+        content.addView(button("Back to Desktop") { buildHome() })
+    }
+
     private fun chooseFolder() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
         startActivityForResult(intent, 1001)
