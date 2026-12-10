@@ -9,6 +9,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.io.File
 
 class MainActivity : Activity() {
     private lateinit var content: LinearLayout
@@ -99,9 +100,14 @@ class MainActivity : Activity() {
             }
             1002 -> {
                 try {
-                    val info = RuntimePackageInspector.inspect(contentResolver, uri)
-                    prefs.edit().putString("runtime_package_summary", info.summary()).apply()
-                    Toast.makeText(this, "Paket runtime lolos pemeriksaan struktur", Toast.LENGTH_LONG).show()
+                    val installed = RuntimePackageInstaller.install(
+                        contentResolver, uri, File(noBackupFilesDir, "runtimes")
+                    )
+                    prefs.edit()
+                        .putString("runtime_package_summary", installed.info.summary())
+                        .putString("runtime_package_path", installed.directory.absolutePath)
+                        .apply()
+                    Toast.makeText(this, "Paket runtime berhasil dipasang", Toast.LENGTH_LONG).show()
                     showRuntimes()
                 } catch (error: Exception) {
                     Toast.makeText(
@@ -141,12 +147,13 @@ class MainActivity : Activity() {
         base("Runtime & Dependencies")
         content.addView(text("Paket runtime harus dibuat khusus untuk Android ARM64. ZIP biasa berisi executable Linux ARM64 belum tentu dapat dijalankan di Android."))
         content.addView(text("Wine menyediakan kompatibilitas API Windows; Box64 menerjemahkan executable Linux x86-64. Keduanya membutuhkan rootfs dan library yang cocok."))
-        content.addView(button("Periksa paket Wine + Box64 (.ZIP)") { chooseRuntimePackage() })
+        content.addView(button("Pasang paket Wine + Box64 (.ZIP)") { chooseRuntimePackage() })
         val imported = prefs.getString("runtime_package_summary", null)
         if (imported != null) {
             content.addView(text("PAKET TERAKHIR LOLOS PEMERIKSAAN", 12f, true))
             content.addView(text(imported, 13f))
-            content.addView(text("Catatan: validasi arsip saja; belum diekstrak atau dijalankan.", 12f))
+            content.addView(text("Status: file runtime diekstrak ke penyimpanan privat aplikasi. Eksekusi Wine/Box64 belum diaktifkan.", 12f))
+            content.addView(text("Lokasi: ${prefs.getString("runtime_package_path", "tidak tersedia")}", 11f))
         } else {
             content.addView(text("Belum ada paket runtime yang diperiksa.", 12f))
         }
