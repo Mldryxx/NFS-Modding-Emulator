@@ -1,4 +1,4 @@
-# NFS Modding Emulator — Android foundation 0.4.0
+# NFS Modding Emulator — Android foundation 0.5.0
 
 Native Android workspace foundation for NFS modding. This is **not yet a complete Windows emulator or a full BIN editor**.
 
@@ -7,6 +7,8 @@ Native Android workspace foundation for NFS modding. This is **not yet a complet
 - Native BIN workspace: import large files with 256 KiB streaming buffers, preserve the source file, and work on an app-private copy.
 - Automatic backup of an existing workspace copy before replacing it.
 - SHA-256 fingerprint and first 16 bytes (hex) shown for each imported BIN.
+- Read-only NFS BIN marker scanner: TPK v2/v3, observed NFS markers, JDLZ and HUFF labels with absolute offsets.
+- Streaming scan with a 256 KiB buffer, 2 GiB scan cap and 20,000-hit limit.
 - Byte-preserving streaming export to a user-selected destination.
 - ZIP runtime manifest inspection for ARM64 packages.
 - Streaming runtime extraction with path traversal checks, duplicate-path rejection, size/entry limits and staged directory promotion.
@@ -15,14 +17,14 @@ Native Android workspace foundation for NFS modding. This is **not yet a complet
 - GitHub Actions runs unit tests before assembling the debug APK.
 
 ## Current BIN workspace limits
-The workspace currently treats BIN as an opaque archive. It does not modify internal structures, decompress JDLZ/HUFF, parse TPK descriptors, or replace textures. This conservative behavior prevents unsupported BIN formats from being silently corrupted. Native format parsers and editors will be added as separate tested modules.
+The first parser pass scans known markers and reports offsets. It does not validate complete TPK headers, parse descriptor tables, decompress JDLZ/HUFF, or replace textures. Marker hits are diagnostic clues, not proof that a chunk is valid. Input remains read-only.
 
 ## Not yet implemented
 - Launching Wine or Box64 processes from Android.
 - A tested Android-compatible Wine + Box64 + Linux userspace package.
 - x86/x64 Windows application execution.
 - DirectX/VC++/.NET installers or automatic dependency resolution.
-- Native NFS BIN/DDS/TPK/CFG editing engines.
+- Native NFS DDS/TPK/CFG editing engines and BIN write-back.
 - Transactional replacement of files inside the selected game folder.
 
 A ZIP passing validation means only that its manifest, paths and launcher formats passed checks. It does **not** prove that the runtime can execute on a particular Android device.
@@ -44,4 +46,4 @@ The runtime backend is being designed around an ARM64 Android host, an x86/x86-6
 Use third-party components according to their own licenses. Do not bundle proprietary Microsoft redistributables unless redistribution is explicitly permitted. Wine/Box64 runtime integration must retain required notices and source-offer obligations.
 
 ## Next milestone
-Implement read-only NFS BIN structure detection and safe parser modules, beginning with known container signatures and bounded decompression. Add write support only after round-trip tests prove byte preservation for untouched chunks.
+Validate TPK header layouts and descriptor tables against known-good BIN samples, then add bounded decompression and read-only extraction. Enable write support only after round-trip tests prove byte preservation for untouched chunks.
