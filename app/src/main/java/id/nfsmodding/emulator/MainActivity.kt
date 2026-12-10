@@ -55,7 +55,7 @@ class MainActivity : Activity() {
     private fun buildHome() {
         base("Modding Center")
         content.addView(text("Lingkungan editing NFS untuk Android", 15f))
-        content.addView(text("Tahap 0.2 • Runtime package validation", 12f))
+        content.addView(text("Tahap 0.3 • Runtime package installation", 12f))
         content.addView(button("Pilih folder kerja NFS") { chooseFolder() })
         content.addView(text("TOOLS", 12f, true))
         content.addView(button("Windows Apps  ·  Binary / Binarius / TexEd") { showApps() })
