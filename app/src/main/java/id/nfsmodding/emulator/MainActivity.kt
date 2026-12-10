@@ -169,7 +169,6 @@ class MainActivity : Activity() {
         val editor = EditText(this).apply {
             hint = "Tap di sini untuk mengetik..."
             textSize = 16f
-            singleLine = false
             minLines = 1
             maxLines = 4
             setTextColor(0xFFFFFFFF.toInt())
