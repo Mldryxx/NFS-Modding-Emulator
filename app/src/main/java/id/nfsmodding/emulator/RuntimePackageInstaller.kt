@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.net.Uri
 import java.io.File
 import java.io.FileOutputStream
+import java.io.FileInputStream
 import java.util.zip.ZipInputStream
 
 data class InstalledRuntime(val info: RuntimePackageInfo, val directory: File)
@@ -95,6 +96,10 @@ object RuntimePackageInstaller {
                 }
             }
 
+            info.box64Launcher?.let { verifyArm64Elf(File(staging, it), "Box64") }
+            info.box86Launcher?.let { verifyArm64Elf(File(staging, it), "Box86") }
+            verifyWineLauncher(File(staging, info.wineLauncher))
+
             File(staging, ".nfs-runtime-installed").writeText(
                 "id=${info.id}\nversion=${info.version}\nabi=${info.hostAbi}\n"
             )
@@ -106,6 +111,43 @@ object RuntimePackageInstaller {
         } catch (error: Exception) {
             staging.deleteRecursively()
             throw error
+        }
+    }
+
+    private fun verifyArm64Elf(file: File, label: String) {
+        val header = ByteArray(20)
+        FileInputStream(file).use { input ->
+            var offset = 0
+            while (offset < header.size) {
+                val count = input.read(header, offset, header.size - offset)
+                require(count > 0) { "$label bukan executable ELF yang valid." }
+                offset += count
+            }
+        }
+        require(
+            header[0] == 0x7f.toByte() && header[1] == 'E'.code.toByte() &&
+            header[2] == 'L'.code.toByte() && header[3] == 'F'.code.toByte()
+        ) { "$label bukan file ELF." }
+        require(header[4] == 2.toByte() && header[5] == 1.toByte()) {
+            "$label harus ELF 64-bit little-endian."
+        }
+        val machine = (header[18].toInt() and 0xff) or ((header[19].toInt() and 0xff) shl 8)
+        require(machine == 183) { "$label bukan binary ARM64 (EM_AARCH64)." }
+    }
+
+    private fun verifyWineLauncher(file: File) {
+        val header = ByteArray(4)
+        FileInputStream(file).use { input ->
+            require(input.read(header) == header.size) { "Wine launcher terlalu pendek." }
+        }
+        val isElf = header[0] == 0x7f.toByte() && header[1] == 'E'.code.toByte() &&
+            header[2] == 'L'.code.toByte() && header[3] == 'F'.code.toByte()
+        if (isElf) verifyArm64Elf(file, "Wine")
+        else {
+            val prefix = file.inputStream().bufferedReader().use { it.readLine() ?: "" }
+            require(prefix.startsWith("#!")) {
+                "Wine launcher harus berupa ELF ARM64 atau skrip dengan shebang."
+            }
         }
     }
 }
