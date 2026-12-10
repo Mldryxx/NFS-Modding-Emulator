@@ -55,21 +55,52 @@ class MainActivity : Activity() {
     }
 
     private fun buildHome() {
-        base("Modding Center")
-        content.addView(text("Lingkungan editing NFS untuk Android", 15f))
-        content.addView(text("Tahap 0.4 • Native BIN workspace", 12f))
-        content.addView(button("Pilih folder kerja NFS") { chooseFolder() })
-        content.addView(text("TOOLS", 12f, true))
-        content.addView(button("BIN Workspace  ·  Native ARM64") { showBin() })
-        content.addView(button("Windows Apps  ·  Binary / Binarius / TexEd") { showApps() })
-        content.addView(button("CFG Installer") { showCfg() })
-        content.addView(button("Runtime & Dependencies") { showRuntimes() })
-        content.addView(button("Penyimpanan & Backup") { showStorage() })
-        content.addView(text("STATUS IMPLEMENTASI", 12f, true))
-        content.addView(text(
-            "Pemeriksa paket runtime ARM64 dan workflow build APK sudah ditambahkan. " +
-            "Wine/Box64 belum dieksekusi; binary Android ARM64 dan lingkungan Linux yang cocok masih diperlukan."
-        ))
+        base("Desktop")
+        content.addView(text("NFS MODDING WORKSTATION", 12f, true))
+        content.addView(text("Windows-style workspace untuk aplikasi editing dan modifikasi Need for Speed.", 15f))
+        content.addView(button("Start  ⊞") { showStartMenu() })
+        content.addView(button("File Manager") { showStorage() })
+        content.addView(button("Jalankan / Install file .EXE") { chooseExe() })
+        content.addView(button("BIN Workspace") { showBin() })
+        content.addView(button("Drive C:  •  Program Files") { showCDrive() })
+        content.addView(button("Pengaturan emulator") { showSettings() })
+        content.addView(text("Aplikasi Windows tidak dibundel. Pengguna mengunduh installer .EXE sendiri, lalu memasangnya di lingkungan Windows virtual emulator.", 13f))
+        content.addView(text("Runtime Windows/Linux akan menjadi komponen internal aplikasi; tidak perlu impor ZIP runtime dari pengguna.", 12f))
+    }
+
+    private fun showStartMenu() {
+        base("Start Menu")
+        content.addView(button("File Manager") { showStorage() })
+        content.addView(button("Jalankan / Install .EXE") { chooseExe() })
+        content.addView(button("BIN Workspace") { showBin() })
+        content.addView(button("Drive C:") { showCDrive() })
+        content.addView(button("Settings") { showSettings() })
+        content.addView(button("Kembali ke Desktop") { buildHome() })
+    }
+
+    private fun chooseExe() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/x-msdownload"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/x-msdownload", "application/octet-stream"))
+        }
+        startActivityForResult(intent, 1005)
+    }
+
+    private fun showCDrive() {
+        base("C:  /  Windows Virtual Drive")
+        content.addView(text("Program yang dipasang melalui installer .EXE akan ditempatkan di drive virtual ini setelah mesin Wine selesai diintegrasikan.", 14f))
+        content.addView(text("Folder target: C:\\Program Files  •  C:\\Program Files (x86)  •  C:\\users\\default", 12f))
+        content.addView(button("Pilih installer .EXE") { chooseExe() })
+        content.addView(button("Kembali ke Desktop") { buildHome() })
+    }
+
+    private fun showSettings() {
+        base("Emulator Settings")
+        content.addView(text("Mode perangkat: Android ARM64", 14f))
+        content.addView(text("Profil sasaran: aplikasi utilitas editing NFS, bukan emulator Windows untuk gaming umum.", 14f))
+        content.addView(text("Runtime, DirectX, VC++, .NET, Visual Basic, DirectPlay dan library lain akan dikelola internal berdasarkan kebutuhan program yang dijalankan.", 13f))
+        content.addView(button("Kembali ke Desktop") { buildHome() })
     }
 
     private fun chooseFolder() {
@@ -142,6 +173,14 @@ class MainActivity : Activity() {
                             .onFailure { error -> Toast.makeText(this, "Ekspor gagal: ${error.message}", Toast.LENGTH_LONG).show() }
                     }
                 }, "bin-export").start()
+            }
+            1005 -> {
+                val displayName = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                } ?: "installer.exe"
+                prefs.edit().putString("pending_exe_uri", uri.toString()).putString("pending_exe_name", displayName).apply()
+                Toast.makeText(this, "Installer dipilih: $displayName. Mesin Wine belum aktif, jadi file belum dijalankan.", Toast.LENGTH_LONG).show()
+                showCDrive()
             }
             1002 -> {
                 Toast.makeText(this, "Pemeriksaan dan pemasangan runtime dimulai", Toast.LENGTH_SHORT).show()
@@ -232,20 +271,11 @@ class MainActivity : Activity() {
     }
 
     private fun showApps() {
-        base("Windows Applications")
-        content.addView(text("Daftar aplikasi target. Peluncuran akan diaktifkan setelah runtime benar-benar terintegrasi dan lolos pengujian."))
-        listOf(
-            "Binary / Binarius" to "Editor struktur BIN NFS",
-            "NFS TexEd" to "Editor tekstur dan arsip tekstur",
-            "NFS-Cfg Installer" to "Installer konfigurasi kendaraan",
-            "Savegame Editor" to "Utilitas savegame NFS",
-            "Tools modding lainnya" to "Aplikasi Windows tambahan"
-        ).forEach { (name, desc) ->
-            content.addView(text(name, 17f, true))
-            content.addView(text(desc, 13f))
-            content.addView(text("Belum diaktifkan — menunggu runtime Wine/Box64.", 12f))
-        }
-        content.addView(button("Kembali") { buildHome() })
+        base("File Explorer")
+        content.addView(text("Tidak ada Binary, Binarius, TexEd, CFG Installer, atau Savegame Editor bawaan. Instal aplikasi Windows milik pengguna melalui file .EXE.", 14f))
+        content.addView(button("Jalankan / Install .EXE") { chooseExe() })
+        content.addView(button("Buka Drive C:") { showCDrive() })
+        content.addView(button("Kembali ke Desktop") { buildHome() })
     }
 
     private fun showCfg() {
@@ -256,33 +286,11 @@ class MainActivity : Activity() {
     }
 
     private fun showRuntimes() {
-        base("Runtime & Dependencies")
-        content.addView(text("Paket runtime harus dibuat khusus untuk Android ARM64. ZIP biasa berisi executable Linux ARM64 belum tentu dapat dijalankan di Android."))
-        content.addView(text("Wine menyediakan kompatibilitas API Windows; Box64 menerjemahkan executable Linux x86-64. Keduanya membutuhkan rootfs dan library yang cocok."))
-        content.addView(button("Pasang paket Wine + Box64 (.ZIP)") { chooseRuntimePackage() })
-        val imported = prefs.getString("runtime_package_summary", null)
-        if (imported != null) {
-            content.addView(text("PAKET TERAKHIR LOLOS PEMERIKSAAN", 12f, true))
-            content.addView(text(imported, 13f))
-            content.addView(text("Status: file runtime diekstrak ke penyimpanan privat aplikasi. Eksekusi Wine/Box64 belum diaktifkan.", 12f))
-            content.addView(text("Lokasi: ${prefs.getString("runtime_package_path", "tidak tersedia")}", 11f))
-        } else {
-            content.addView(text("Belum ada paket runtime yang diperiksa.", 12f))
-        }
-        content.addView(text("KOMPONEN TARGET", 12f, true))
-        val items = listOf(
-            "Wine ARM64" to "Lapisan API Windows dan proses Windows.",
-            "Box64" to "Eksekusi aplikasi Linux x86-64 di host ARM64.",
-            "Box86 (opsional)" to "Dukungan executable Linux x86 32-bit bila dibutuhkan.",
-            "Linux rootfs" to "Loader, libc dan library userspace yang sesuai dengan build runtime.",
-            "DirectX / D3DX" to "Komponen kompatibilitas grafis yang dipilih per aplikasi.",
-            "VC++ / .NET / VB / DirectPlay / OpenAL" to "Dependensi tambahan hanya jika aplikasi memerlukannya."
-        )
-        items.forEach { (name, desc) ->
-            content.addView(text(name, 16f, true))
-            content.addView(text(desc, 13f))
-        }
-        content.addView(button("Kembali") { buildHome() })
+        base("System Components")
+        content.addView(text("Runtime emulator disiapkan dan dikelola di dalam aplikasi. Pengguna tidak perlu mengunduh atau mengimpor paket runtime ZIP secara terpisah.", 14f))
+        content.addView(text("Komponen internal: Wine ARM64, Box64, Linux userspace yang kompatibel, serta dependensi Windows sesuai kebutuhan aplikasi.", 13f))
+        content.addView(text("Catatan: integrasi runtime dan eksekusi .EXE masih dalam tahap pengembangan; pemilihan file installer belum berarti program sudah dapat dijalankan.", 12f))
+        content.addView(button("Kembali ke Desktop") { buildHome() })
     }
 
     private fun showStorage() {
