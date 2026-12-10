@@ -14,4 +14,6 @@ android {
         versionCode = 2
         versionName = "0.2.0"
     }
+
+    testImplementation("junit:junit:4.13.2")
 }
