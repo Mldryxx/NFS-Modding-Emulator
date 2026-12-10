@@ -51,7 +51,8 @@ object RuntimePackageInspector {
                 require(entryCount <= MAX_ENTRIES) { "Jumlah file dalam paket terlalu banyak." }
 
                 val name = entry.name
-                require(isSafeRelativePath(name)) { "Paket berisi path tidak aman: $name" }
+                val checkedName = if (entry.isDirectory) name.removeSuffix("/") else name
+                require(isSafeRelativePath(checkedName)) { "Paket berisi path tidak aman: $name" }
                 if (!entry.isDirectory) names.add(name)
 
                 val capture = name == MANIFEST && !entry.isDirectory
