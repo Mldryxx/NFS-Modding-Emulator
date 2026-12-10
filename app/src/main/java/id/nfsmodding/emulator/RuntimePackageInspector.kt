@@ -126,7 +126,7 @@ object RuntimePackageInspector {
 
     private fun isSafeRelativePath(path: String): Boolean {
         if (path.isBlank() || path.startsWith("/") || path.startsWith("\\")) return false
-        if (path.contains('\\') || path.contains('\u0000')) return false
+        if (path.contains('\\\\') || path.contains('\\u0000') || path.contains(':')) return false
         return path.split('/').none { it == ".." || it == "." || it.isBlank() }
     }
 }
