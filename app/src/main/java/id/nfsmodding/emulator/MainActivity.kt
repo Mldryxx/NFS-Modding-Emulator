@@ -55,52 +55,66 @@ class MainActivity : Activity() {
     }
 
     private fun buildHome() {
-        base("Desktop")
-        content.addView(text("NFS MODDING WORKSTATION", 12f, true))
-        content.addView(text("Windows-style workspace untuk aplikasi editing dan modifikasi Need for Speed.", 15f))
-        content.addView(button("Start  ⊞") { showStartMenu() })
-        content.addView(button("File Manager") { showStorage() })
-        content.addView(button("Jalankan / Install file .EXE") { chooseExe() })
-        content.addView(button("BIN Workspace") { showBin() })
-        content.addView(button("Drive C:  •  Program Files") { showCDrive() })
-        content.addView(button("Pengaturan emulator") { showSettings() })
-        content.addView(text("Aplikasi Windows tidak dibundel. Pengguna mengunduh installer .EXE sendiri, lalu memasangnya di lingkungan Windows virtual emulator.", 13f))
-        content.addView(text("Runtime Windows/Linux akan menjadi komponen internal aplikasi; tidak perlu impor ZIP runtime dari pengguna.", 12f))
-    }
-
-    private fun showStartMenu() {
-        base("Start Menu")
-        content.addView(button("File Manager") { showStorage() })
-        content.addView(button("Jalankan / Install .EXE") { chooseExe() })
-        content.addView(button("BIN Workspace") { showBin() })
-        content.addView(button("Drive C:") { showCDrive() })
-        content.addView(button("Settings") { showSettings() })
-        content.addView(button("Kembali ke Desktop") { buildHome() })
-    }
-
-    private fun chooseExe() {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/x-msdownload"
-            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/x-msdownload", "application/octet-stream"))
+        val desktop = android.widget.FrameLayout(this).apply {
+            setBackgroundColor(0xFF17334A.toInt())
         }
-        startActivityForResult(intent, 1005)
-    }
+        val wallpaper = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+        }
+        wallpaper.addView(text("NFS MODDING WORKSTATION", 25f, true).apply {
+            gravity = android.view.Gravity.CENTER
+        })
+        wallpaper.addView(text("Windows-style desktop  •  Android ARM64", 13f).apply {
+            gravity = android.view.Gravity.CENTER
+        })
+        desktop.addView(wallpaper, android.widget.FrameLayout.LayoutParams(-1, -1))
 
-    private fun showCDrive() {
-        base("C:  /  Windows Virtual Drive")
-        content.addView(text("Program yang dipasang melalui installer .EXE akan ditempatkan di drive virtual ini setelah mesin Wine selesai diintegrasikan.", 14f))
-        content.addView(text("Folder target: C:\\Program Files  •  C:\\Program Files (x86)  •  C:\\users\\default", 12f))
-        content.addView(button("Pilih installer .EXE") { chooseExe() })
-        content.addView(button("Kembali ke Desktop") { buildHome() })
-    }
+        val shortcuts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(12), 0, dp(60))
+        }
+        val entries = listOf(
+            "This PC" to { showCDrive() },
+            "File Manager" to { showStorage() },
+            "Install / Run EXE" to { chooseExe() },
+            "BIN Workspace" to { showBin() },
+            "System Settings" to { showSettings() }
+        )
+        entries.forEach { (caption, click) ->
+            val tile = TextView(this).apply {
+                text = "▣\n$caption"
+                gravity = android.view.Gravity.CENTER
+                textSize = 12f
+                setTextColor(0xFFF0F4FA.toInt())
+                setPadding(dp(4), dp(6), dp(4), dp(6))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0x553D6888)
+                    cornerRadius = dp(7).toFloat()
+                }
+                setOnClickListener { click() }
+            }
+            shortcuts.addView(tile, LinearLayout.LayoutParams(dp(100), dp(72)).apply {
+                bottomMargin = dp(8)
+            })
+        }
+        desktop.addView(shortcuts, android.widget.FrameLayout.LayoutParams(dp(112), -2,
+            android.view.Gravity.TOP or android.view.Gravity.START))
 
-    private fun showSettings() {
-        base("Emulator Settings")
-        content.addView(text("Mode perangkat: Android ARM64", 14f))
-        content.addView(text("Profil sasaran: aplikasi utilitas editing NFS, bukan emulator Windows untuk gaming umum.", 14f))
-        content.addView(text("Runtime, DirectX, VC++, .NET, Visual Basic, DirectPlay dan library lain akan dikelola internal berdasarkan kebutuhan program yang dijalankan.", 13f))
-        content.addView(button("Kembali ke Desktop") { buildHome() })
+        val taskbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(3), dp(8), dp(3))
+            setBackgroundColor(0xEE111B27.toInt())
+        }
+        taskbar.addView(button("⊞ Start") { showStartMenu() },
+            LinearLayout.LayoutParams(-2, dp(42)))
+        taskbar.addView(text("NFS Modding Emulator", 12f, true),
+            LinearLayout.LayoutParams(0, -2, 1f))
+        taskbar.addView(text("ARM64  •  Android", 10f))
+        desktop.addView(taskbar, android.widget.FrameLayout.LayoutParams(-1, dp(50),
+            android.view.Gravity.BOTTOM))
+        setContentView(desktop)
     }
 
     private fun chooseFolder() {
