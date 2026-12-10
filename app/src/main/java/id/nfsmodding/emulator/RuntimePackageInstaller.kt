@@ -138,7 +138,12 @@ object RuntimePackageInstaller {
     private fun verifyWineLauncher(file: File) {
         val header = ByteArray(4)
         FileInputStream(file).use { input ->
-            require(input.read(header) == header.size) { "Wine launcher terlalu pendek." }
+            var offset = 0
+            while (offset < header.size) {
+                val count = input.read(header, offset, header.size - offset)
+                require(count > 0) { "Wine launcher terlalu pendek." }
+                offset += count
+            }
         }
         val isElf = header[0] == 0x7f.toByte() && header[1] == 'E'.code.toByte() &&
             header[2] == 'L'.code.toByte() && header[3] == 'F'.code.toByte()
