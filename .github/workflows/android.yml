@@ -50,8 +50,8 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK and NDK
-        uses: android-actions/setup-android@v3
+      # GitHub's Ubuntu runner already provides ANDROID_HOME and sdkmanager.
+      # Avoid setup-android's obsolete `sdkmanager tools` installation request.
 
       - name: Install Android build components
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;24.0.8215888" "cmake;3.22.1"
