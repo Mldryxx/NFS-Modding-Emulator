@@ -54,7 +54,7 @@ class MainActivity : Activity() {
     private fun buildHome() {
         base("Modding Center")
         content.addView(text("Lingkungan editing NFS untuk Android", 15f))
-        content.addView(text("Tahap 0.1 • Fondasi aplikasi native", 12f))
+        content.addView(text("Tahap 0.2 • Runtime package validation", 12f))
         content.addView(button("Pilih folder kerja NFS") { chooseFolder() })
         content.addView(text("TOOLS", 12f, true))
         content.addView(button("Windows Apps  ·  Binary / Binarius / TexEd") { showApps() })
@@ -63,8 +63,8 @@ class MainActivity : Activity() {
         content.addView(button("Penyimpanan & Backup") { showStorage() })
         content.addView(text("STATUS IMPLEMENTASI", 12f, true))
         content.addView(text(
-            "Launcher native dan navigasi dasar tersedia. Wine/Box64, installer runtime, " +
-            "serta kompatibilitas editor Windows belum terintegrasi pada build fondasi ini."
+            "Pemeriksa paket runtime ARM64 dan workflow build APK sudah ditambahkan. " +
+            "Wine/Box64 belum dieksekusi; binary Android ARM64 dan lingkungan Linux yang cocok masih diperlukan."
         ))
     }
 
@@ -73,12 +73,23 @@ class MainActivity : Activity() {
         startActivityForResult(intent, 1001)
     }
 
+    private fun chooseRuntimePackage() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/x-zip-compressed"))
+        }
+        startActivityForResult(intent, 1002)
+    }
+
     @Deprecated("Use Activity Result API in production iteration")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 1001 && resultCode == RESULT_OK) {
-            val uri: Uri? = data?.data
-            if (uri != null) {
+        if (resultCode != RESULT_OK) return
+
+        val uri: Uri = data?.data ?: return
+        when (requestCode) {
+            1001 -> {
                 contentResolver.takePersistableUriPermission(
                     uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 )
@@ -86,12 +97,25 @@ class MainActivity : Activity() {
                 Toast.makeText(this, "Folder kerja disimpan", Toast.LENGTH_SHORT).show()
                 buildHome()
             }
+            1002 -> {
+                try {
+                    val info = RuntimePackageInspector.inspect(contentResolver, uri)
+                    prefs.edit().putString("runtime_package_summary", info.summary()).apply()
+                    Toast.makeText(this, "Paket runtime lolos pemeriksaan struktur", Toast.LENGTH_LONG).show()
+                    showRuntimes()
+                } catch (error: Exception) {
+                    Toast.makeText(
+                        this, "Paket ditolak: ${error.message ?: "format tidak valid"}", Toast.LENGTH_LONG
+                    ).show()
+                    showRuntimes()
+                }
+            }
         }
     }
 
     private fun showApps() {
         base("Windows Applications")
-        content.addView(text("Daftar aplikasi target. Penambahan aplikasi akan diaktifkan setelah backend Wine tersedia."))
+        content.addView(text("Daftar aplikasi target. Peluncuran akan diaktifkan setelah runtime benar-benar terintegrasi dan lolos pengujian."))
         listOf(
             "Binary / Binarius" to "Editor struktur BIN NFS",
             "NFS TexEd" to "Editor tekstur dan arsip tekstur",
@@ -101,7 +125,7 @@ class MainActivity : Activity() {
         ).forEach { (name, desc) ->
             content.addView(text(name, 17f, true))
             content.addView(text(desc, 13f))
-            content.addView(text("Belum diaktifkan — menunggu integrasi compatibility layer.", 12f))
+            content.addView(text("Belum diaktifkan — menunggu runtime Wine/Box64.", 12f))
         }
         content.addView(button("Kembali") { buildHome() })
     }
@@ -115,20 +139,29 @@ class MainActivity : Activity() {
 
     private fun showRuntimes() {
         base("Runtime & Dependencies")
-        content.addView(text("Runtime tidak dibundel secara membabi-buta. Setiap aplikasi akan diperiksa kebutuhannya agar ukuran dan penggunaan RAM tetap rendah."))
+        content.addView(text("Paket runtime harus dibuat khusus untuk Android ARM64. ZIP biasa berisi executable Linux ARM64 belum tentu dapat dijalankan di Android."))
+        content.addView(text("Wine menyediakan kompatibilitas API Windows; Box64 menerjemahkan executable Linux x86-64. Keduanya membutuhkan rootfs dan library yang cocok."))
+        content.addView(button("Periksa paket Wine + Box64 (.ZIP)") { chooseRuntimePackage() })
+        val imported = prefs.getString("runtime_package_summary", null)
+        if (imported != null) {
+            content.addView(text("PAKET TERAKHIR LOLOS PEMERIKSAAN", 12f, true))
+            content.addView(text(imported, 13f))
+            content.addView(text("Catatan: validasi arsip saja; belum diekstrak atau dijalankan.", 12f))
+        } else {
+            content.addView(text("Belum ada paket runtime yang diperiksa.", 12f))
+        }
+        content.addView(text("KOMPONEN TARGET", 12f, true))
         val items = listOf(
-            "Wine + Box64" to "Backend utama untuk menjalankan aplikasi Windows x86/x64 di ARM64.",
-            "DirectX 9 / D3DX" to "Komponen kompatibilitas grafis lama; gunakan implementasi Wine/DXVK atau paket legal yang sesuai.",
-            "Visual C++ Runtime" to "Pilih versi sesuai dependensi aplikasi (mis. VC++ 2005–2022).",
-            ".NET Framework / Wine Mono" to "Untuk editor berbasis .NET; versi dipilih per aplikasi.",
-            "Visual Basic Runtime" to "Untuk aplikasi Windows lawas yang memerlukannya.",
-            "DirectPlay / OpenAL" to "Komponen opsional, hanya dipasang bila dibutuhkan.",
-            "DLL khusus aplikasi" to "Dikelola per profil aplikasi, bukan disalin global tanpa pemeriksaan."
+            "Wine ARM64" to "Lapisan API Windows dan proses Windows.",
+            "Box64" to "Eksekusi aplikasi Linux x86-64 di host ARM64.",
+            "Box86 (opsional)" to "Dukungan executable Linux x86 32-bit bila dibutuhkan.",
+            "Linux rootfs" to "Loader, libc dan library userspace yang sesuai dengan build runtime.",
+            "DirectX / D3DX" to "Komponen kompatibilitas grafis yang dipilih per aplikasi.",
+            "VC++ / .NET / VB / DirectPlay / OpenAL" to "Dependensi tambahan hanya jika aplikasi memerlukannya."
         )
         items.forEach { (name, desc) ->
             content.addView(text(name, 16f, true))
             content.addView(text(desc, 13f))
-            content.addView(text("Belum terpasang • menunggu backend runtime", 12f))
         }
         content.addView(button("Kembali") { buildHome() })
     }
@@ -137,7 +170,7 @@ class MainActivity : Activity() {
         base("Penyimpanan & Backup")
         val saved = prefs.getString("work_tree", null)
         content.addView(text(if (saved == null) "Folder kerja belum dipilih." else "Folder kerja tersimpan melalui Android Storage Access Framework."))
-        content.addView(text("Rencana mesin file: streaming I/O, temporary output, verifikasi ukuran/hash, atomic replace bila didukung, backup sebelum modifikasi, dan pemulihan setelah gagal."))
+        content.addView(text("Mesin file berikutnya: streaming I/O, temporary output, verifikasi hash, backup sebelum modifikasi, dan pemulihan setelah gagal."))
         content.addView(button("Pilih / ganti folder") { chooseFolder() })
         content.addView(button("Kembali") { buildHome() })
     }
