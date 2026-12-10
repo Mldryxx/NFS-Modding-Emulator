@@ -1,6 +1,11 @@
-# NFS Modding Emulator — Android foundation 0.5.0
+# NFS Modding Emulator — Android workstation 0.6.0
 
-Native Android workspace foundation for NFS modding. This is **not yet a complete Windows emulator or a full BIN editor**.
+Android ARM64 NFS modding workstation. The launcher is being redesigned around a Windows-like desktop and a user-managed EXE installation workflow. It is **not yet a complete Windows emulator**.
+
+## Implemented
+- Removed bundled shortcuts for Binary/Binarius, NFS TexEd, NFS-Cfg Installer and Savegame Editor; users provide their own Windows `.exe` installers.
+- Added launcher entries for EXE selection, virtual C: drive concept, file manager and emulator settings.
+- Runtime selection/import is no longer presented as a user-facing requirement; runtime is intended to be packaged and managed internally.
 
 ## Implemented
 - Kotlin Android launcher and NFS working-folder selection through Storage Access Framework.
@@ -21,6 +26,7 @@ The first parser pass scans known markers and reports offsets. It does not valid
 
 ## Not yet implemented
 - Launching Wine or Box64 processes from Android.
+- Actual EXE installation/execution and a complete Windows desktop shell.
 - A tested Android-compatible Wine + Box64 + Linux userspace package.
 - x86/x64 Windows application execution.
 - DirectX/VC++/.NET installers or automatic dependency resolution.
