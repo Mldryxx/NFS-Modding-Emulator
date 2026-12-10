@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -58,6 +59,7 @@ class MainActivity : Activity() {
         content.addView(text("Tahap 0.3 • Runtime package installation", 12f))
         content.addView(button("Pilih folder kerja NFS") { chooseFolder() })
         content.addView(text("TOOLS", 12f, true))
+        content.addView(button("BIN Workspace  ·  Native ARM64") { showBin() })
         content.addView(button("Windows Apps  ·  Binary / Binarius / TexEd") { showApps() })
         content.addView(button("CFG Installer") { showCfg() })
         content.addView(button("Runtime & Dependencies") { showRuntimes() })
@@ -98,6 +100,48 @@ class MainActivity : Activity() {
                 Toast.makeText(this, "Folder kerja disimpan", Toast.LENGTH_SHORT).show()
                 buildHome()
             }
+
+            1003 -> {
+                val displayName = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                } ?: "nfs_archive.bin"
+                Thread({
+                    val result = runCatching {
+                        contentResolver.openInputStream(uri)?.use { input ->
+                            BinWorkspaceEngine.importStream(input, File(noBackupFilesDir, "bin-workspace"), displayName)
+                        } ?: throw IllegalArgumentException("File tidak dapat dibuka.")
+                    }
+                    runOnUiThread {
+                        result.onSuccess { imported ->
+                            prefs.edit().putString("bin_workspace_file", imported.file.absolutePath)
+                                .putString("bin_workspace_name", imported.file.name)
+                                .putString("bin_workspace_summary", "${imported.sizeBytes} byte\nSHA-256: ${imported.sha256}\nHeader: ${imported.headerHex}")
+                                .putString("bin_workspace_backup", imported.backup?.absolutePath).apply()
+                            showBin()
+                        }.onFailure { error ->
+                            Toast.makeText(this, "Impor gagal: ${error.message}", Toast.LENGTH_LONG).show()
+                            showBin()
+                        }
+                    }
+                }, "bin-import").start()
+            }
+            1004 -> {
+                val source = prefs.getString("bin_workspace_file", null)?.let(::File)
+                if (source == null || !source.isFile) {
+                    Toast.makeText(this, "Belum ada BIN di workspace.", Toast.LENGTH_SHORT).show()
+                    return
+                }
+                Thread({
+                    val result = runCatching {
+                        contentResolver.openOutputStream(uri, "w")?.use { output -> BinWorkspaceEngine.export(source, output) }
+                            ?: throw IllegalArgumentException("Tujuan ekspor tidak dapat dibuka.")
+                    }
+                    runOnUiThread {
+                        result.onSuccess { Toast.makeText(this, "BIN berhasil diekspor.", Toast.LENGTH_LONG).show() }
+                            .onFailure { error -> Toast.makeText(this, "Ekspor gagal: ${error.message}", Toast.LENGTH_LONG).show() }
+                    }
+                }, "bin-export").start()
+            }
             1002 -> {
                 Toast.makeText(this, "Pemeriksaan dan pemasangan runtime dimulai", Toast.LENGTH_SHORT).show()
                 Thread({
@@ -125,6 +169,44 @@ class MainActivity : Activity() {
                 }, "runtime-package-install").start()
             }
         }
+    }
+
+
+    private fun chooseBin() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        startActivityForResult(intent, 1003)
+    }
+
+    private fun exportBin() {
+        val name = prefs.getString("bin_workspace_name", "nfs_archive.bin") ?: "nfs_archive.bin"
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/octet-stream"
+            putExtra(Intent.EXTRA_TITLE, name)
+        }
+        startActivityForResult(intent, 1004)
+    }
+
+    private fun showBin() {
+        base("Native BIN Workspace")
+        content.addView(text("Impor dan ekspor arsip NFS secara streaming. File asli tidak disentuh; salinan kerja disimpan di ruang privat aplikasi."))
+        content.addView(button("Pilih / impor file BIN") { chooseBin() })
+        val file = prefs.getString("bin_workspace_file", null)?.let(::File)
+        if (file != null && file.isFile) {
+            content.addView(text("FILE AKTIF", 12f, true))
+            content.addView(text(file.name, 17f, true))
+            content.addView(text(prefs.getString("bin_workspace_summary", "") ?: "", 12f))
+            val backup = prefs.getString("bin_workspace_backup", null)
+            content.addView(text(if (backup != null && File(backup).isFile) "Backup workspace tersedia: ${File(backup).name}" else "File asli tetap aman; belum ada salinan lama yang perlu dicadangkan.", 12f))
+            content.addView(button("Ekspor salinan BIN") { exportBin() })
+        } else {
+            content.addView(text("Belum ada file BIN yang diimpor.", 13f))
+        }
+        content.addView(text("Batas tahap ini: pemeriksaan ukuran, header 16-byte, dan SHA-256. Struktur internal BIN belum diubah agar arsip yang formatnya belum dikenali tetap aman.", 12f))
+        content.addView(button("Kembali") { buildHome() })
     }
 
     private fun showApps() {
