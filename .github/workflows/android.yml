@@ -21,11 +21,13 @@ jobs:
           COMMIT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error \
+          curl --location --fail --silent --show-error --retry 3 \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/$REPOSITORY/tarball/$COMMIT_SHA" \
             -o "$RUNNER_TEMP/source.tar.gz"
+          test -s "$RUNNER_TEMP/source.tar.gz"
+          gzip -t "$RUNNER_TEMP/source.tar.gz"
           tar -xzf "$RUNNER_TEMP/source.tar.gz" --strip-components=1 -C "$GITHUB_WORKSPACE"
           test -f "$GITHUB_WORKSPACE/settings.gradle.kts"
           test -f "$GITHUB_WORKSPACE/app/build.gradle.kts"
