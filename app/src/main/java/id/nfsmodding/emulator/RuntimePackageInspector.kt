@@ -119,6 +119,8 @@ object RuntimePackageInspector {
         )
     }
 
+    internal fun isSafeArchivePath(path: String): Boolean = isSafeRelativePath(path)
+
     private fun normalizeManifestPath(path: String): String {
         require(isSafeRelativePath(path) && !path.endsWith("/")) { "Path manifest tidak valid: $path" }
         return path
