@@ -11,8 +11,11 @@ jobs:
   assemble-debug:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout repository branch
         uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
