@@ -121,6 +121,106 @@ jobs:
               private static long u32(byte[] b,int p) { return (u16(b,p)&0xffffL)|((u16(b,p+2)&0xffffL)<<16); }
           }
           JAVA
+          # Wire conservative EXE dependency inspection into the real launch path.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/winlator/XServerDisplayActivity.java")
+          s = p.read_text()
+          anchor = "import android.app.Activity;\n"
+          if anchor not in s: raise SystemExit("Activity import anchor missing")
+          s = s.replace(anchor, anchor + "import android.app.AlertDialog;\n", 1)
+          old_start = """        Executors.newSingleThreadExecutor().execute(() -> {
+              if (!isGenerateWineprefix()) {
+                  setupWineSystemFiles();
+                  extractGraphicsDriverFiles();
+                  changeWineAudioDriver();
+              }
+              setupXEnvironment();
+          });"""
+          if old_start not in s: raise SystemExit("startup executor block missing")
+          s = s.replace(old_start, "        runRuntimePreflight();", 1)
+          method_anchor = """    @Override
+        protected void attachBaseContext(Context newBase) {"""
+          method = r'''
+          private void startWineEnvironment() {
+              Executors.newSingleThreadExecutor().execute(() -> {
+                  if (!isGenerateWineprefix()) {
+                      setupWineSystemFiles();
+                      extractGraphicsDriverFiles();
+                      changeWineAudioDriver();
+                  }
+                  setupXEnvironment();
+              });
+          }
+
+          private void runRuntimePreflight() {
+              File targetExe = null;
+              if (shortcut != null && shortcut.path != null && shortcut.path.toLowerCase(java.util.Locale.ROOT).endsWith(".exe")) {
+                  String unixPath = WineUtils.dosToUnixPath(shortcut.path, container);
+                  if (!unixPath.isEmpty()) targetExe = new File(unixPath);
+              }
+              else if (getIntent().hasExtra("exec_path")) {
+                  String execPath = getIntent().getStringExtra("exec_path");
+                  if (execPath != null && execPath.toLowerCase(java.util.Locale.ROOT).endsWith(".exe")) {
+                      File direct = new File(execPath);
+                      if (direct.isFile()) targetExe = direct;
+                      else {
+                          String unixPath = WineUtils.dosToUnixPath(execPath, container);
+                          if (!unixPath.isEmpty()) targetExe = new File(unixPath);
+                      }
+                  }
+              }
+              if (targetExe == null || !targetExe.isFile()) {
+                  startWineEnvironment();
+                  return;
+              }
+
+              final File exe = targetExe;
+              Executors.newSingleThreadExecutor().execute(() -> {
+                  RuntimeRequirementDetector.Report report = null;
+                  String error = null;
+                  try { report = RuntimeRequirementDetector.inspect(exe); }
+                  catch (Exception e) { error = e.getMessage() != null ? e.getMessage() : "Metadata executable tidak dapat dibaca."; }
+                  final RuntimeRequirementDetector.Report detected = report;
+                  final String inspectError = error;
+                  runOnUiThread(() -> {
+                      if (isFinishing() || isDestroyed()) return;
+                      if (detected == null) {
+                          new AlertDialog.Builder(this)
+                              .setTitle("Pemeriksaan runtime")
+                              .setMessage("File: " + exe.getName() + "\nPemeriksaan PE tidak lengkap: " + inspectError + "\n\nAplikasi tetap dapat dicoba dijalankan. Lanjutkan?")
+                              .setNegativeButton("Batal", (dialog, which) -> finish())
+                              .setPositiveButton("Lanjutkan", (dialog, which) -> startWineEnvironment())
+                              .setCancelable(false).show();
+                          return;
+                      }
+                      if (detected.requirements.isEmpty()) {
+                          startWineEnvironment();
+                          return;
+                      }
+                      StringBuilder message = new StringBuilder();
+                      message.append("File: ").append(exe.getName()).append("\nArsitektur: ").append(detected.architecture);
+                      if (detected.dotNetClr) message.append("\n.NET CLR: ").append(detected.clrVersion.isEmpty() ? "terdeteksi" : detected.clrVersion);
+                      message.append("\n\nPetunjuk dependensi (berdasarkan metadata/import EXE):");
+                      for (RuntimeRequirementDetector.Requirement requirement : detected.requirements) {
+                          message.append("\n\n• ").append(requirement.title).append("\n  ").append(requirement.reason);
+                          if (requirement.x86Url != null) message.append("\n  x86: ").append(requirement.x86Url);
+                          if (requirement.x64Url != null) message.append("\n  x64: ").append(requirement.x64Url);
+                      }
+                      message.append("\n\nDeteksi ini belum membuktikan runtime belum terpasang dan tidak memasang apa pun secara otomatis. Periksa kebutuhan aplikasi sebelum memasang komponen.");
+                      new AlertDialog.Builder(this).setTitle("Pemeriksaan dependensi").setMessage(message.toString())
+                          .setNegativeButton("Batal", (dialog, which) -> finish())
+                          .setPositiveButton("Lanjutkan", (dialog, which) -> startWineEnvironment())
+                          .setCancelable(false).show();
+                  });
+              });
+          }
+
+          '''
+          if method_anchor not in s: raise SystemExit("method insertion anchor missing")
+          s = s.replace(method_anchor, method + method_anchor, 1)
+          p.write_text(s)
+          PY
           mkdir -p "$RUNNER_TEMP/winlator-profiles"
           cat > "$RUNNER_TEMP/winlator-profiles/README-ID.md" <<'EOF'
           # Profil aplikasi NFS Modding Workstation
