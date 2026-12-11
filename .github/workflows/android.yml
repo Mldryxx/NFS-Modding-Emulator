@@ -53,7 +53,73 @@ jobs:
           replace('app/src/main/java/com/winlator/container/Container.java', 'public static final String DEFAULT_DXWRAPPER = DXWrappers.DXVK;', 'public static final String DEFAULT_DXWRAPPER = DXWrappers.WINED3D;')
           replace('app/src/main/java/com/winlator/box64/Box64Preset.java', 'public static final String DEFAULT = PERFORMANCE;', 'public static final String DEFAULT = INTERMEDIATE;')
           replace('app/src/main/java/com/winlator/container/Container.java', 'for (int i = 0; i < numProcessors; i++) cpuList += (!cpuList.isEmpty() ? "," : "")+i;', 'for (int i = 0; i < Math.min(numProcessors, 4); i++) cpuList += (!cpuList.isEmpty() ? "," : "")+i;')
-          PY
+          # Add PE metadata/import inspection used by the runtime preflight flow.
+          cat > app/src/main/java/com/winlator/core/RuntimeRequirementDetector.java <<'JAVA'
+          package com.winlator.core;
+
+          import java.io.File;
+          import java.io.IOException;
+          import java.nio.charset.StandardCharsets;
+          import java.nio.file.Files;
+          import java.util.ArrayList;
+          import java.util.Collections;
+          import java.util.LinkedHashMap;
+          import java.util.List;
+          import java.util.Locale;
+          import java.util.Map;
+
+          /** Conservative PE dependency inspection. Results are hints, never proof of compatibility. */
+          public final class RuntimeRequirementDetector {
+              public static final class Requirement {
+                  public final String id, title, reason, x86Url, x64Url;
+                  Requirement(String id, String title, String reason, String x86Url, String x64Url) {
+                      this.id=id; this.title=title; this.reason=reason; this.x86Url=x86Url; this.x64Url=x64Url;
+                  }
+              }
+              public static final class Report {
+                  public final String architecture;
+                  public final boolean dotNetClr;
+                  public final String clrVersion;
+                  public final List<Requirement> requirements;
+                  Report(String architecture, boolean dotNetClr, String clrVersion, List<Requirement> requirements) {
+                      this.architecture=architecture; this.dotNetClr=dotNetClr; this.clrVersion=clrVersion;
+                      this.requirements=Collections.unmodifiableList(requirements);
+                  }
+              }
+              private RuntimeRequirementDetector() {}
+
+              public static Report inspect(File exe) throws IOException {
+                  if (exe == null || !exe.isFile()) throw new IOException("EXE tidak ditemukan");
+                  byte[] b=Files.readAllBytes(exe.toPath());
+                  if (b.length < 256 || b[0]!='M' || b[1]!='Z') throw new IOException("Bukan executable PE yang valid");
+                  int pe=(int)u32(b,0x3c);
+                  if (pe<0 || pe+24>b.length || b[pe]!='P' || b[pe+1]!='E' || b[pe+2]!=0 || b[pe+3]!=0) throw new IOException("Header PE tidak valid");
+                  int machine=u16(b,pe+4), opt=pe+24, magic=u16(b,opt);
+                  String arch=machine==0x8664 ? "x64" : machine==0x14c ? "x86" : machine==0xaa64 ? "ARM64" : "unknown";
+                  int dirs=opt+(magic==0x20b ? 112 : magic==0x10b ? 96 : -1);
+                  boolean clr=false;
+                  if (dirs>=opt && dirs+15*8<=b.length) clr=u32(b,dirs+14*8)!=0 && u32(b,dirs+14*8+4)!=0;
+                  String raw=new String(b,StandardCharsets.ISO_8859_1).toLowerCase(Locale.ROOT);
+                  String clrVersion=raw.contains("v2.0.50727") ? "2.0" : raw.contains("v4.0.30319") ? "4.x" : clr ? "unknown" : "";
+                  Map<String,Requirement> found=new LinkedHashMap<>();
+                  addIf(raw,found,"msvcr80","vc2005","Visual C++ 2005","msvcr80");
+                  addIf(raw,found,"msvcr90","vc2008","Visual C++ 2008","msvcr90");
+                  addIf(raw,found,"msvcr100","vc2010","Visual C++ 2010","msvcr100");
+                  addIf(raw,found,"msvcr110","vc2012","Visual C++ 2012","msvcr110");
+                  addIf(raw,found,"msvcr120","vc2013","Visual C++ 2013","msvcr120");
+                  if (containsAny(raw,"vcruntime140","msvcp140","concrt140")) found.put("vc2015plus",new Requirement("vc2015plus","Visual C++ 2015–2022","Impor vcruntime140/msvcp140 terdeteksi","https://aka.ms/vs/17/release/vc_redist.x86.exe","https://aka.ms/vs/17/release/vc_redist.x64.exe"));
+                  List<Requirement> list=new ArrayList<>(found.values());
+                  if (clr) list.add(new Requirement("dotnet-"+(clrVersion.isEmpty()?"unknown":clrVersion),"Microsoft .NET Framework","PE memiliki CLR header; versi metadata: "+(clrVersion.isEmpty()?"belum terbaca":clrVersion),"https://dotnet.microsoft.com/en-us/download/dotnet-framework","https://dotnet.microsoft.com/en-us/download/dotnet-framework"));
+                  return new Report(arch,clr,clrVersion,list);
+              }
+              private static void addIf(String raw, Map<String,Requirement> out, String token, String id, String title, String dll) {
+                  if (raw.contains(token)) out.put(id,new Requirement(id,title,"Impor "+dll+" terdeteksi",null,null));
+              }
+              private static boolean containsAny(String s,String... values) { for(String v:values) if(s.contains(v)) return true; return false; }
+              private static int u16(byte[] b,int p) { return (b[p]&255)|((b[p+1]&255)<<8); }
+              private static long u32(byte[] b,int p) { return (u16(b,p)&0xffffL)|((u16(b,p+2)&0xffffL)<<16); }
+          }
+          JAVA
           mkdir -p "$RUNNER_TEMP/winlator-profiles"
           cat > "$RUNNER_TEMP/winlator-profiles/README-ID.md" <<'EOF'
           # Profil aplikasi NFS Modding Workstation
