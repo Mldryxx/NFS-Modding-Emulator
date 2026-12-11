@@ -405,7 +405,7 @@ jobs:
           status_new = status_line + '''
                               if (installed == null || !installed.isPresent(req.id)) missing.add(req);'''
           if "missing.add(req);" not in a:
-              status_start = a.index('message.append("\\nStatus Wine: ")')
+              status_start = a.index('message.append("\\\\nStatus Wine: ")')
               status_end = a.index('"Container belum tersedia");', status_start) + len('"Container belum tersedia");')
               a = a[:status_end] + "\n                              if (installed == null || !installed.isPresent(req.id)) missing.add(req);" + a[status_end:]
 
