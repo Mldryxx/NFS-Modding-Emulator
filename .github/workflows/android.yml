@@ -209,6 +209,8 @@ jobs:
           cp "$APK" dist/NFS-Modding-Emulator-ARM64-debug.apk
           cp "$RUNNER_TEMP/winlator-profiles/"* dist/NFS-Modding-Profiles/
           # Static checks ensure the Android input path remains wired in the engine.
+          grep -q 'class RuntimeRequirementDetector' "$RUNNER_TEMP/winlator/app/app/src/main/java/com/winlator/core/RuntimeRequirementDetector.java"
+          grep -q 'vcruntime140' "$RUNNER_TEMP/winlator/app/app/src/main/java/com/winlator/core/RuntimeRequirementDetector.java"
           grep -q 'dispatchKeyEvent(KeyEvent event)' "$RUNNER_TEMP/winlator/app/app/src/main/java/com/winlator/XServerDisplayActivity.java"
           grep -q 'AppUtils.showKeyboard(this)' "$RUNNER_TEMP/winlator/app/app/src/main/java/com/winlator/XServerDisplayActivity.java"
           grep -q 'onTouchEvent(MotionEvent event)' "$RUNNER_TEMP/winlator/app/app/src/main/java/com/winlator/widget/TouchpadView.java"
