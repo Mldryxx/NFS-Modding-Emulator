@@ -240,6 +240,10 @@ jobs:
               }
 
               private void runRuntimePreflight() {
+                  if (getIntent().getBooleanExtra("skip_runtime_preflight", false)) {
+                      startWineEnvironment();
+                      return;
+                  }
                   File target = null;
                   if (shortcut != null && shortcut.path != null && shortcut.path.toLowerCase(java.util.Locale.ROOT).endsWith(".exe")) {
                       String path = WineUtils.dosToUnixPath(shortcut.path, container);
@@ -298,7 +302,7 @@ jobs:
                               if (req.x86Url != null) message.append("\nx86: ").append(req.x86Url);
                               if (req.x64Url != null) message.append("\nx64: ").append(req.x64Url);
                           }
-                          message.append("\n\nIni hanya petunjuk, bukan bukti runtime belum terpasang. Tahap ini belum mengunduh atau memasang runtime.");
+                          message.append("\n\nDeteksi ini bersifat petunjuk berdasarkan metadata PE dan pemeriksaan file Wine. Jika paket tersedia, gunakan tombol unduh/pasang; beberapa runtime .NET mungkin tetap memerlukan penyesuaian manual pada Wine.");
                           new AlertDialog.Builder(this).setTitle("Pemeriksaan dependensi").setMessage(message.toString())
                               .setNegativeButton("Batal", (d, w) -> finish())
                               .setPositiveButton("Lanjutkan", (d, w) -> startWineEnvironment())
