@@ -416,7 +416,7 @@ jobs:
                               if (url != null && !url.isEmpty()) hasDownloadableRuntime = true;
                               if (req.id.equals("vc2005") || req.id.equals("vc2010")) hasBuiltinRuntime = true;
                           }
-                          if (result.dotNetClr) message.append("\n.NET Framework terdeteksi; pemasangan otomatis untuk versi CLR ini belum diaktifkan.");
+                          if (result.dotNetClr) message.append("\\n.NET Framework terdeteksi; pemasangan otomatis untuk versi CLR ini belum diaktifkan.");
                           if (hasDownloadableRuntime) {
                               dependencyDialog.setPositiveButton("Unduh & pasang VC++", (d, w) -> installMissingRuntimes(missing, result.architecture))
                                   .setNeutralButton("Lanjutkan tanpa instalasi", (d, w) -> startWineEnvironment());
