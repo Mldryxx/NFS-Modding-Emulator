@@ -54,7 +54,12 @@ jobs:
       # Avoid setup-android's obsolete `sdkmanager tools` installation request.
 
       - name: Install Android build components
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;24.0.8215888" "cmake;3.22.1"
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "ndk;24.0.8215888" "cmake;3.22.1"
 
       - name: Build upstream Wine + Box64 workstation (ARM64)
         working-directory: ${{ runner.temp }}/winlator/app
