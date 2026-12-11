@@ -279,6 +279,7 @@ jobs:
                           StringBuilder message = new StringBuilder("File: ").append(exe.getName())
                               .append("\nArsitektur: ").append(result.architecture);
                           if (result.dotNetClr) message.append("\n.NET CLR: ").append(result.clrVersion.isEmpty() ? "terdeteksi" : result.clrVersion);
+                          if (launchProfileName != null) message.append("\nProfil otomatis: ").append(launchProfileName);
                           message.append("\n\nStatus runtime pada Wine prefix:");
                           RuntimeInventory.Report installed = container != null
                               ? RuntimeInventory.inspect(new File(container.getRootDir(), ".wine"))
@@ -309,6 +310,7 @@ jobs:
                       launchProfileName = NfsModdingProfiles.identify(profilePath, shortcut != null ? shortcut.name : null);
                       if (launchProfileName != null) {
                           dxwrapper = DXWrappers.WINED3D;
+                          dxwrapperConfig = "";
                           screenInfo = new ScreenInfo("1024x768");
                           launchProfileBox64Preset = "INTERMEDIATE";
                           if (shortcut != null) {
