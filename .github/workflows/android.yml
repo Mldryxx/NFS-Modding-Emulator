@@ -395,15 +395,19 @@ jobs:
                               : null;'''
           inv_new = inv_line + '''
                           ArrayList<RuntimeRequirementDetector.Requirement> missing = new ArrayList<>();'''
-          if inv_line not in a: raise SystemExit("Activity inventory insertion anchor missing")
-          a = a.replace(inv_line, inv_new, 1)
+          if "ArrayList<RuntimeRequirementDetector.Requirement> missing" not in a:
+              inv_start = a.index("RuntimeInventory.Report installed = container != null")
+              inv_end = a.index(";", inv_start) + 1
+              a = a[:inv_end] + "\\n                          ArrayList<RuntimeRequirementDetector.Requirement> missing = new ArrayList<>();" + a[inv_end:]
 
           status_line = '''                              message.append("\\nStatus Wine: ").append(installed != null
                                   ? installed.status(req.id) : "Container belum tersedia");'''
           status_new = status_line + '''
                               if (installed == null || !installed.isPresent(req.id)) missing.add(req);'''
-          if status_line not in a: raise SystemExit("Activity inventory status anchor missing")
-          a = a.replace(status_line, status_new, 1)
+          if "missing.add(req);" not in a:
+              status_start = a.index('message.append("\\\\nStatus Wine: ")')
+              status_end = a.index('"Container belum tersedia");', status_start) + len('"Container belum tersedia");')
+              a = a[:status_end] + "\\n                              if (installed == null || !installed.isPresent(req.id)) missing.add(req);" + a[status_end:]
 
           summary_line = '''                          message.append("\n\nDeteksi status memakai file DLL/folder .NET pada Wine prefix. Komponen bawaan VC++ 2005/2010 dapat dipasang dari paket Winlator; runtime lain tetap memerlukan installer resmi sesuai arsitektur.");
                           boolean installVc2005 = false;
