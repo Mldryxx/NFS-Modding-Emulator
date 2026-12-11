@@ -132,7 +132,7 @@ jobs:
           end = s.index("        });", setup) + len("        });")
           s = s[:start] + "        runRuntimePreflight();" + s[end:]
           anchor = "    @Override\n    protected void attachBaseContext(Context newBase) {"
-          method = """
+          method = r"""
               private void startWineEnvironment() {
                   Executors.newSingleThreadExecutor().execute(() -> {
                       if (!isGenerateWineprefix()) {
