@@ -43,8 +43,8 @@ jobs:
               p.write_text(s.replace(old, new, 1))
 
           replace('app/build.gradle', "applicationId 'com.winlator'", "applicationId 'id.nfsmodding.emulator'")
-          replace('app/build.gradle', 'versionCode 34', 'versionCode 101')
-          replace('app/build.gradle', 'versionName "11.3"', 'versionName "1.0.1-nfs"')
+          replace('app/build.gradle', 'versionCode 34', 'versionCode 103')
+          replace('app/build.gradle', 'versionName "11.3"', 'versionName "1.0.3-nfs"')
           replace('app/src/main/res/values/strings.xml', '<string name="app_name">Winlator</string>', '<string name="app_name">NFS Modding Workstation</string>')
           replace('app/src/main/res/values/strings.xml', '<string name="shortcuts">Shortcuts</string>', '<string name="shortcuts">Modding Tools</string>')
           replace('app/src/main/res/values/strings.xml', '<string name="containers">Containers</string>', '<string name="containers">Workspaces</string>')
