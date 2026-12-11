@@ -121,100 +121,95 @@ jobs:
               private static long u32(byte[] b,int p) { return (u16(b,p)&0xffffL)|((u16(b,p+2)&0xffffL)<<16); }
           }
           JAVA
-          # Wire conservative EXE dependency inspection into the real launch path.
-          python3 - <<'PY'
+          # Integrate runtime inspection into the actual Windows EXE launch.
+          python3 - <<'PATCH'
           from pathlib import Path
           p = Path("app/src/main/java/com/winlator/XServerDisplayActivity.java")
           s = p.read_text()
-          anchor = "import android.app.Activity;\n"
-          if anchor not in s: raise SystemExit("Activity import anchor missing")
-          s = s.replace(anchor, anchor + "import android.app.AlertDialog;\n", 1)
-          launch_start = s.index("        Executors.newSingleThreadExecutor().execute(() -> {", s.index("        setupUI();"))
-          setup_call = s.index("            setupXEnvironment();", launch_start)
-          launch_end = s.index("        });", setup_call) + len("        });")
-          s = s[:launch_start] + "        runRuntimePreflight();" + s[launch_end:]
-          method_anchor = """    @Override
-        protected void attachBaseContext(Context newBase) {"""
-          method = r'''
-          private void startWineEnvironment() {
-              Executors.newSingleThreadExecutor().execute(() -> {
-                  if (!isGenerateWineprefix()) {
-                      setupWineSystemFiles();
-                      extractGraphicsDriverFiles();
-                      changeWineAudioDriver();
-                  }
-                  setupXEnvironment();
-              });
-          }
-
-          private void runRuntimePreflight() {
-              File targetExe = null;
-              if (shortcut != null && shortcut.path != null && shortcut.path.toLowerCase(java.util.Locale.ROOT).endsWith(".exe")) {
-                  String unixPath = WineUtils.dosToUnixPath(shortcut.path, container);
-                  if (!unixPath.isEmpty()) targetExe = new File(unixPath);
-              }
-              else if (getIntent().hasExtra("exec_path")) {
-                  String execPath = getIntent().getStringExtra("exec_path");
-                  if (execPath != null && execPath.toLowerCase(java.util.Locale.ROOT).endsWith(".exe")) {
-                      File direct = new File(execPath);
-                      if (direct.isFile()) targetExe = direct;
-                      else {
-                          String unixPath = WineUtils.dosToUnixPath(execPath, container);
-                          if (!unixPath.isEmpty()) targetExe = new File(unixPath);
+          s = s.replace("import android.app.Activity;", "import android.app.Activity;\nimport android.app.AlertDialog;", 1)
+          start = s.index("        Executors.newSingleThreadExecutor().execute(() -> {", s.index("        setupUI();"))
+          setup = s.index("            setupXEnvironment();", start)
+          end = s.index("        });", setup) + len("        });")
+          s = s[:start] + "        runRuntimePreflight();" + s[end:]
+          anchor = "    @Override\n    protected void attachBaseContext(Context newBase) {"
+          method = """
+              private void startWineEnvironment() {
+                  Executors.newSingleThreadExecutor().execute(() -> {
+                      if (!isGenerateWineprefix()) {
+                          setupWineSystemFiles();
+                          extractGraphicsDriverFiles();
+                          changeWineAudioDriver();
                       }
-                  }
-              }
-              if (targetExe == null || !targetExe.isFile()) {
-                  startWineEnvironment();
-                  return;
-              }
-
-              final File exe = targetExe;
-              Executors.newSingleThreadExecutor().execute(() -> {
-                  RuntimeRequirementDetector.Report report = null;
-                  String error = null;
-                  try { report = RuntimeRequirementDetector.inspect(exe); }
-                  catch (Exception e) { error = e.getMessage() != null ? e.getMessage() : "Metadata executable tidak dapat dibaca."; }
-                  final RuntimeRequirementDetector.Report detected = report;
-                  final String inspectError = error;
-                  runOnUiThread(() -> {
-                      if (isFinishing() || isDestroyed()) return;
-                      if (detected == null) {
-                          new AlertDialog.Builder(this)
-                              .setTitle("Pemeriksaan runtime")
-                              .setMessage("File: " + exe.getName() + "\nPemeriksaan PE tidak lengkap: " + inspectError + "\n\nAplikasi tetap dapat dicoba dijalankan. Lanjutkan?")
-                              .setNegativeButton("Batal", (dialog, which) -> finish())
-                              .setPositiveButton("Lanjutkan", (dialog, which) -> startWineEnvironment())
-                              .setCancelable(false).show();
-                          return;
-                      }
-                      if (detected.requirements.isEmpty()) {
-                          startWineEnvironment();
-                          return;
-                      }
-                      StringBuilder message = new StringBuilder();
-                      message.append("File: ").append(exe.getName()).append("\nArsitektur: ").append(detected.architecture);
-                      if (detected.dotNetClr) message.append("\n.NET CLR: ").append(detected.clrVersion.isEmpty() ? "terdeteksi" : detected.clrVersion);
-                      message.append("\n\nPetunjuk dependensi (berdasarkan metadata/import EXE):");
-                      for (RuntimeRequirementDetector.Requirement requirement : detected.requirements) {
-                          message.append("\n\n• ").append(requirement.title).append("\n  ").append(requirement.reason);
-                          if (requirement.x86Url != null) message.append("\n  x86: ").append(requirement.x86Url);
-                          if (requirement.x64Url != null) message.append("\n  x64: ").append(requirement.x64Url);
-                      }
-                      message.append("\n\nDeteksi ini belum membuktikan runtime belum terpasang dan tidak memasang apa pun secara otomatis. Periksa kebutuhan aplikasi sebelum memasang komponen.");
-                      new AlertDialog.Builder(this).setTitle("Pemeriksaan dependensi").setMessage(message.toString())
-                          .setNegativeButton("Batal", (dialog, which) -> finish())
-                          .setPositiveButton("Lanjutkan", (dialog, which) -> startWineEnvironment())
-                          .setCancelable(false).show();
+                      setupXEnvironment();
                   });
-              });
-          }
+              }
 
-          '''
-          if method_anchor not in s: raise SystemExit("method insertion anchor missing")
-          s = s.replace(method_anchor, method + method_anchor, 1)
+              private void runRuntimePreflight() {
+                  File target = null;
+                  if (shortcut != null && shortcut.path != null && shortcut.path.toLowerCase(java.util.Locale.ROOT).endsWith(".exe")) {
+                      String path = WineUtils.dosToUnixPath(shortcut.path, container);
+                      if (!path.isEmpty()) target = new File(path);
+                  }
+                  else if (getIntent().hasExtra("exec_path")) {
+                      String path = getIntent().getStringExtra("exec_path");
+                      if (path != null && path.toLowerCase(java.util.Locale.ROOT).endsWith(".exe")) {
+                          File direct = new File(path);
+                          if (direct.isFile()) target = direct;
+                          else {
+                              String unixPath = WineUtils.dosToUnixPath(path, container);
+                              if (!unixPath.isEmpty()) target = new File(unixPath);
+                          }
+                      }
+                  }
+                  if (target == null || !target.isFile()) {
+                      startWineEnvironment();
+                      return;
+                  }
+                  final File exe = target;
+                  Executors.newSingleThreadExecutor().execute(() -> {
+                      RuntimeRequirementDetector.Report report = null;
+                      String error = null;
+                      try { report = RuntimeRequirementDetector.inspect(exe); }
+                      catch (Exception e) { error = e.getMessage() == null ? "Metadata PE tidak dapat dibaca." : e.getMessage(); }
+                      final RuntimeRequirementDetector.Report result = report;
+                      final String failure = error;
+                      runOnUiThread(() -> {
+                          if (isFinishing() || isDestroyed()) return;
+                          if (result == null) {
+                              new AlertDialog.Builder(this).setTitle("Pemeriksaan runtime")
+                                  .setMessage("File: " + exe.getName() + "\nPemeriksaan PE tidak lengkap: " + failure + "\n\nTetap coba jalankan aplikasi?")
+                                  .setNegativeButton("Batal", (d, w) -> finish())
+                                  .setPositiveButton("Lanjutkan", (d, w) -> startWineEnvironment())
+                                  .setCancelable(false).show();
+                              return;
+                          }
+                          if (result.requirements.isEmpty()) {
+                              startWineEnvironment();
+                              return;
+                          }
+                          StringBuilder message = new StringBuilder("File: ").append(exe.getName())
+                              .append("\nArsitektur: ").append(result.architecture);
+                          if (result.dotNetClr) message.append("\n.NET CLR: ").append(result.clrVersion.isEmpty() ? "terdeteksi" : result.clrVersion);
+                          message.append("\n\nPetunjuk dependensi dari metadata EXE:");
+                          for (RuntimeRequirementDetector.Requirement req : result.requirements) {
+                              message.append("\n\n• ").append(req.title).append("\n").append(req.reason);
+                              if (req.x86Url != null) message.append("\nx86: ").append(req.x86Url);
+                              if (req.x64Url != null) message.append("\nx64: ").append(req.x64Url);
+                          }
+                          message.append("\n\nIni hanya petunjuk, bukan bukti runtime belum terpasang. Tahap ini belum mengunduh atau memasang runtime.");
+                          new AlertDialog.Builder(this).setTitle("Pemeriksaan dependensi").setMessage(message.toString())
+                              .setNegativeButton("Batal", (d, w) -> finish())
+                              .setPositiveButton("Lanjutkan", (d, w) -> startWineEnvironment())
+                              .setCancelable(false).show();
+                      });
+                  });
+              }
+
+          """
+          if anchor not in s: raise SystemExit("Activity method anchor missing")
+          s = s.replace(anchor, method + anchor, 1)
           p.write_text(s)
-          PY
+          PATCH
           mkdir -p "$RUNNER_TEMP/winlator-profiles"
           cat > "$RUNNER_TEMP/winlator-profiles/README-ID.md" <<'EOF'
           # Profil aplikasi NFS Modding Workstation
