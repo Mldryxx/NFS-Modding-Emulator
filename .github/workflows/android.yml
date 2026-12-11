@@ -401,19 +401,41 @@ jobs:
           if status_line not in a: raise SystemExit("Activity inventory status anchor missing")
           a = a.replace(status_line, status_new, 1)
 
-          summary_line = '''                          message.append("\\n\\nIni hanya petunjuk, bukan bukti runtime belum terpasang. Tahap ini belum mengunduh atau memasang runtime.");'''
-          summary_new = '''                          if (missing.isEmpty()) {
-                              startWineEnvironment();
-                              return;
+          summary_line = '''                          message.append("\n\nDeteksi status memakai file DLL/folder .NET pada Wine prefix. Komponen bawaan VC++ 2005/2010 dapat dipasang dari paket Winlator; runtime lain tetap memerlukan installer resmi sesuai arsitektur.");
+                          boolean installVc2005 = false;
+                          boolean installVc2010 = false;
+                          for (RuntimeRequirementDetector.Requirement req : result.requirements) {
+                              if (installed != null && installed.status(req.id).startsWith("DLL runtime belum ditemukan")) {
+                                  if (req.id.equals("vc2005")) installVc2005 = true;
+                                  if (req.id.equals("vc2010")) installVc2010 = true;
+                              }
                           }
-          ''' + summary_line
-          if summary_line not in a: raise SystemExit("Activity missing-runtime summary anchor missing")
-          a = a.replace(summary_line, summary_new, 1)
-
-          old_dialog = '''                          new AlertDialog.Builder(this).setTitle("Pemeriksaan dependensi").setMessage(message.toString())
+                          AlertDialog.Builder dependencyDialog = new AlertDialog.Builder(this)
+                              .setTitle("Pemeriksaan dependensi").setMessage(message.toString())
                               .setNegativeButton("Batal", (d, w) -> finish())
                               .setPositiveButton("Lanjutkan", (d, w) -> startWineEnvironment())
-                              .setCancelable(false).show();'''
+                              .setCancelable(false);
+                          if (installVc2005 || installVc2010) {
+                              final boolean addVc2005 = installVc2005;
+                              final boolean addVc2010 = installVc2010;
+                              dependencyDialog.setNeutralButton("Pasang VC++ bawaan", (d, w) -> {
+                                  KeyValueSet desired = new KeyValueSet(wincomponents);
+                                  KeyValueSet applied = new KeyValueSet(container.getExtra("wincomponents", Container.FALLBACK_WINCOMPONENTS));
+                                  if (addVc2005) {
+                                      desired.put("vcrun2005", "1");
+                                      applied.put("vcrun2005", "0");
+                                  }
+                                  if (addVc2010) {
+                                      desired.put("vcrun2010", "1");
+                                      applied.put("vcrun2010", "0");
+                                  }
+                                  container.putExtra("wincomponents", applied.toString());
+                                  container.saveData();
+                                  wincomponents = desired.toString();
+                                  startWineEnvironment();
+                              });
+                          }
+                          dependencyDialog.show(); .setCancelable(false).show();'''
           new_dialog = '''                          AlertDialog.Builder dependencyDialog = new AlertDialog.Builder(this)
                               .setTitle("Pemeriksaan dependensi").setMessage(message.toString())
                               .setNegativeButton("Batal", (d, w) -> finish());
