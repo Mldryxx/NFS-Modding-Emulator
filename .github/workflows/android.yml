@@ -358,7 +358,7 @@ jobs:
               private static void addIf(String raw, Map<String,Requirement> out, String token, String id, String title, String dll, String x86Url, String x64Url) {
                   if (raw.contains(token)) out.put(id,new Requirement(id,title,"Impor "+dll+" terdeteksi",x86Url,x64Url));
               }'''
-          if "String x86Url, String x64Url" not in d:
+          if "private static void addIf(String raw, Map<String,Requirement> out, String token, String id, String title, String dll, String x86Url, String x64Url)" not in d:
               helper_start = d.index("private static void addIf(")
               helper_end = d.index("private static boolean containsAny", helper_start)
               d = d[:helper_start] + new_add + "\n" + d[helper_end:]
