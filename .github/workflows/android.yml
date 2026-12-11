@@ -186,12 +186,36 @@ jobs:
               }
           }
           JAVA
+          # App-specific launch profiles; applied per launch without changing global container settings.
+          cat > app/src/main/java/com/winlator/core/NfsModdingProfiles.java <<'JAVA'
+          package com.winlator.core;
+
+          import java.util.Locale;
+
+          public final class NfsModdingProfiles {
+              private NfsModdingProfiles() {}
+
+              public static String identify(String executablePath, String shortcutName) {
+                  String target = ((executablePath != null ? executablePath : "") + " " +
+                      (shortcutName != null ? shortcutName : "")).toLowerCase(Locale.ROOT).replace('\\', '/');
+                  if (target.contains("binarius") || target.contains("/binary") || target.contains("binary.exe"))
+                      return "Binary / Binarius";
+                  if (target.contains("texed") || target.contains("tex-ed"))
+                      return "NFS TexEd";
+                  if (target.contains("cfginstaller") || target.contains("cfg-installer") ||
+                      target.contains("cfg installer") || target.contains("nfs-cfg"))
+                      return "NFS-Cfg Installer";
+                  return null;
+              }
+          }
+          JAVA
           # Integrate runtime inspection into the actual Windows EXE launch.
           python3 - <<'PATCH'
           from pathlib import Path
           p = Path("app/src/main/java/com/winlator/XServerDisplayActivity.java")
           s = p.read_text()
-          s = s.replace("import android.app.Activity;", "import android.app.Activity;\nimport android.app.AlertDialog;\nimport com.winlator.core.RuntimeRequirementDetector;\nimport com.winlator.core.RuntimeInventory;", 1)
+          s = s.replace("private String screenEffectProfile;", "private String screenEffectProfile;\\n    private String launchProfileBox64Preset;\\n    private String launchProfileName;", 1)
+          s = s.replace("import android.app.Activity;", "import android.app.Activity;\nimport android.app.AlertDialog;\nimport com.winlator.core.RuntimeRequirementDetector;\nimport com.winlator.core.RuntimeInventory;\nimport com.winlator.core.NfsModdingProfiles;", 1)
           start = s.index("        Executors.newSingleThreadExecutor().execute(() -> {", s.index("        setupUI();"))
           setup = s.index("            setupXEnvironment();", start)
           end = s.index("        });", setup) + len("        });")
@@ -279,6 +303,27 @@ jobs:
           """
           if anchor not in s: raise SystemExit("Activity method anchor missing")
           s = s.replace(anchor, method + anchor, 1)
+          profile_anchor = "            this.graphicsDriver = GraphicsDrivers.parseIdentifiers(graphicsDriver);"
+          profile_code = """
+                      String profilePath = shortcut != null ? shortcut.path : getIntent().getStringExtra("exec_path");
+                      launchProfileName = NfsModdingProfiles.identify(profilePath, shortcut != null ? shortcut.name : null);
+                      if (launchProfileName != null) {
+                          dxwrapper = DXWrappers.WINED3D;
+                          screenInfo = new ScreenInfo("1024x768");
+                          launchProfileBox64Preset = "INTERMEDIATE";
+                          if (shortcut != null) {
+                              shortcut.putExtra("dxwrapper", DXWrappers.WINED3D);
+                              shortcut.putExtra("screenSize", "1024x768");
+                              shortcut.putExtra("box64Preset", "INTERMEDIATE");
+                          }
+                      }
+          """
+          if profile_anchor not in s: raise SystemExit("profile application anchor missing")
+          s = s.replace(profile_anchor, profile_code + profile_anchor, 1)
+          old_preset = 'guestProgramLauncherComponent.setBox64Preset(shortcut != null ? shortcut.getExtra("box64Preset", container.getBox64Preset()) : container.getBox64Preset());'
+          new_preset = 'guestProgramLauncherComponent.setBox64Preset(launchProfileBox64Preset != null ? launchProfileBox64Preset : (shortcut != null ? shortcut.getExtra("box64Preset", container.getBox64Preset()) : container.getBox64Preset()));'
+          if old_preset not in s: raise SystemExit("Box64 preset anchor missing")
+          s = s.replace(old_preset, new_preset, 1)
           p.write_text(s)
           PATCH
           mkdir -p "$RUNNER_TEMP/winlator-profiles"
