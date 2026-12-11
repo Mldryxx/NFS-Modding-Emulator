@@ -353,8 +353,10 @@ jobs:
                   'new Requirement("vc2015plus","Visual C++ 2015–2022","Impor vcruntime140/msvcp140 terdeteksi","https://aka.ms/vc14/vc_redist.x86.exe","https://aka.ms/vc14/vc_redist.x64.exe")'
           }
           for old, new in replacements.items():
-              if old not in d: raise SystemExit("Runtime detector URL anchor missing: " + old[:55])
-              d = d.replace(old, new, 1)
+              if old in d:
+                  d = d.replace(old, new, 1)
+              elif new not in d:
+                  raise SystemExit("Runtime detector URL mapping missing: " + old[:55])
           old_add = '''              private static void addIf(String raw, Map<String,Requirement> out, String token, String id, String title, String dll) {
                   if (raw.contains(token)) out.put(id,new Requirement(id,title,"Impor "+dll+" terdeteksi",null,null));
               }'''
