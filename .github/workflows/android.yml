@@ -510,20 +510,20 @@ jobs:
           if method_anchor not in a: raise SystemExit("Activity runtime method anchor missing")
           a = a.replace(method_anchor, runtime_methods + method_anchor, 1)
 
-          result_anchor = '''        super.onActivityResult(requestCode, resultCode, data);
-          if (requestCode == MainActivity.EDIT_INPUT_CONTROLS_REQUEST_CODE'''
-          result_new = '''        super.onActivityResult(requestCode, resultCode, data);
-          if (requestCode == RUNTIME_INSTALL_REQUEST_CODE) {
-              if (resultCode == Activity.RESULT_OK && runtimeInstallIndex < runtimeInstallQueue.size()) downloadNextRuntime();
-              else {
-                  runtimeInstallQueue.clear();
-                  startWineEnvironment();
-              }
-              return;
-          }
-          if (requestCode == MainActivity.EDIT_INPUT_CONTROLS_REQUEST_CODE'''
-          if result_anchor not in a: raise SystemExit("Activity result anchor missing")
-          a = a.replace(result_anchor, result_new, 1)
+          result_marker = "super.onActivityResult(requestCode, resultCode, data);"
+          if result_marker not in a: raise SystemExit("Activity result method marker missing")
+          result_pos = a.index(result_marker) + len(result_marker)
+          result_handler = """
+                  if (requestCode == RUNTIME_INSTALL_REQUEST_CODE) {
+                      if (resultCode == Activity.RESULT_OK && runtimeInstallIndex < runtimeInstallQueue.size()) downloadNextRuntime();
+                      else {
+                          runtimeInstallQueue.clear();
+                          startWineEnvironment();
+                      }
+                      return;
+                  }
+          """
+          a = a[:result_pos] + result_handler + a[result_pos:]
 
           exit_anchor = '''        Intent intent = getIntent();
           if (intent.hasExtra("exec_path")) {'''
