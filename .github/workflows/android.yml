@@ -377,7 +377,8 @@ jobs:
                       }
           '''
           if "public boolean isPresent(String id)" not in inv:
-              report_end = inv.index("              }\n\n              private RuntimeInventory()")
+              constructor_index = inv.index("private RuntimeInventory()")
+              report_end = inv.rfind("}", 0, constructor_index)
               inv = inv[:report_end] + inv_method + "\n" + inv[report_end:]
           inventory.write_text(inv)
 
