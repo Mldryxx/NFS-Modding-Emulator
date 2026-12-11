@@ -28,21 +28,86 @@ jobs:
           test -d "$RUNNER_TEMP/winlator/gladio"
           test -d "$RUNNER_TEMP/winlator/vortek"
 
-      - name: Configure NFS editor package identity
+      - name: Configure NFS Modding workstation and lightweight defaults
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/winlator/app"
           python3 - <<'PY'
           from pathlib import Path
-          p = Path('app/build.gradle')
-          s = p.read_text()
-          s = s.replace("applicationId 'com.winlator'", "applicationId 'id.nfsmodding.emulator'")
-          s = s.replace('versionCode 33', 'versionCode 100')
-          s = s.replace('versionName "11.2"', 'versionName "1.0.0-nfs"')
-          if "applicationId 'id.nfsmodding.emulator'" not in s:
-              raise SystemExit('Could not set unique NFS package id')
-          p.write_text(s)
+
+          def replace(path, old, new):
+              p = Path(path)
+              s = p.read_text()
+              if old not in s:
+                  raise SystemExit(f"Expected source marker missing: {path}: {old}")
+              p.write_text(s.replace(old, new, 1))
+
+          replace('app/build.gradle', "applicationId 'com.winlator'", "applicationId 'id.nfsmodding.emulator'")
+          replace('app/build.gradle', 'versionCode 33', 'versionCode 101')
+          replace('app/build.gradle', 'versionName "11.2"', 'versionName "1.0.1-nfs"')
+          replace('app/src/main/res/values/strings.xml', '<string name="app_name">Winlator</string>', '<string name="app_name">NFS Modding Workstation</string>')
+          replace('app/src/main/res/values/strings.xml', '<string name="shortcuts">Shortcuts</string>', '<string name="shortcuts">Modding Tools</string>')
+          replace('app/src/main/res/values/strings.xml', '<string name="containers">Containers</string>', '<string name="containers">Workspaces</string>')
+          replace('app/src/main/java/com/winlator/container/Container.java', 'public static final String DEFAULT_SCREEN_SIZE = "1280x720";', 'public static final String DEFAULT_SCREEN_SIZE = "1024x768";')
+          replace('app/src/main/java/com/winlator/container/Container.java', 'public static final String DEFAULT_ENV_VARS = "ZINK_DESCRIPTORS=lazy ZINK_DEBUG=compact MESA_SHADER_CACHE_DISABLE=false MESA_SHADER_CACHE_MAX_SIZE=512MB mesa_glthread=true WINEESYNC=1 TU_DEBUG=noconform";', 'public static final String DEFAULT_ENV_VARS = "MESA_SHADER_CACHE_MAX_SIZE=128MB mesa_glthread=true WINEESYNC=1";')
+          replace('app/src/main/java/com/winlator/container/Container.java', 'public static final String DEFAULT_DXWRAPPER = DXWrappers.DXVK;', 'public static final String DEFAULT_DXWRAPPER = DXWrappers.WINED3D;')
+          replace('app/src/main/java/com/winlator/box64/Box64Preset.java', 'public static final String DEFAULT = PERFORMANCE;', 'public static final String DEFAULT = INTERMEDIATE;')
+          replace('app/src/main/java/com/winlator/container/Container.java', 'for (int i = 0; i < numProcessors; i++) cpuList += (!cpuList.isEmpty() ? "," : "")+i;', 'for (int i = 0; i < Math.min(numProcessors, 4); i++) cpuList += (!cpuList.isEmpty() ? "," : "")+i;')
           PY
+          mkdir -p "$RUNNER_TEMP/winlator-profiles"
+          cat > "$RUNNER_TEMP/winlator-profiles/README-ID.md" <<'EOF'
+          # Profil aplikasi NFS Modding Workstation
+
+          APK ini memakai satu workspace Wine bersama agar hemat penyimpanan. Profil di bawah adalah setelan awal saat membuat shortcut Windows; file EXE aplikasi tetap harus disediakan dan dipasang sendiri oleh pengguna.
+
+          ## Setelan dasar perangkat RAM 6 GB
+          - Resolusi desktop Wine: 1024x768.
+          - Box64: Intermediate.
+          - DX wrapper: WineD3D (bukan DXVK/VKD3D).
+          - Batas affinity awal: maksimal 4 core yang tersedia.
+          - Cache shader: 128 MB.
+          - Startup: Essential.
+          - Matikan overlay FPS dan kontrol game jika tidak dipakai.
+          - Jangan aktifkan DXVK/VKD3D untuk editor 2D kecuali aplikasi benar-benar membutuhkannya.
+
+          ## Binary / Binarius
+          - Buat shortcut ke EXE 32-bit dari menu Modding Tools.
+          - Mulai dengan WineD3D, desktop virtual 1024x768, Box64 Intermediate.
+          - Jika aplikasi meminta runtime, pasang hanya komponen yang diminta (misalnya Visual C++ atau .NET yang sesuai versi aplikasi).
+          - Jika tampilan kosong, coba ubah Windows version ke Windows 7 dan restart workspace.
+
+          ## NFS TexEd
+          - Buat shortcut terpisah ke EXE TexEd.
+          - Gunakan desktop virtual 1024x768 agar daftar tekstur dan dialog tetap terlihat.
+          - Pertahankan WineD3D; aktifkan runtime .NET hanya jika versi TexEd yang dipakai memerlukannya.
+          - Simpan salinan BIN sebelum melakukan ekspor atau penggantian tekstur.
+
+          ## NFS-Cfg Installer
+          - Buat shortcut terpisah ke EXE installer.
+          - Gunakan WineD3D dan Box64 Intermediate.
+          - Berikan akses folder game melalui drive yang dipetakan di workspace.
+          - Jalankan installer setelah memastikan backup file game tersedia.
+
+          ## Input Android
+          - Ketuk menu samping saat desktop berjalan lalu pilih Keyboard untuk memunculkan keyboard Android.
+          - Keyboard fisik/Bluetooth diteruskan melalui event keyboard XServer.
+          - Sentuhan satu jari menggerakkan pointer; ketuk singkat untuk klik kiri.
+          - Ketuk dengan dua jari untuk klik kanan; geser dua jari untuk scroll.
+          - Mouse eksternal didukung melalui pointer capture bila perangkat mengizinkan.
+
+          Catatan: profil ini adalah baseline kompatibilitas, bukan jaminan semua versi aplikasi berjalan. Pengujian input dan kompatibilitas akhir tetap harus dilakukan pada perangkat Android target.
+          EOF
+          cat > "$RUNNER_TEMP/winlator-profiles/app-profiles.json" <<'EOF'
+          {
+            "schema": 1,
+            "workspace": "NFS Modding Workstation",
+            "profiles": [
+              {"name":"Binary / Binarius","architecture":"x86","screen":"1024x768","box64":"INTERMEDIATE","dxwrapper":"wined3d","windowsVersion":"Windows 7","runtime":"Install only the .NET/VC++ version requested by the specific release"},
+              {"name":"NFS TexEd","architecture":"x86","screen":"1024x768","box64":"INTERMEDIATE","dxwrapper":"wined3d","windowsVersion":"Windows 7","runtime":"Install .NET only when required by the selected TexEd build"},
+              {"name":"NFS-Cfg Installer","architecture":"x86","screen":"1024x768","box64":"INTERMEDIATE","dxwrapper":"wined3d","windowsVersion":"Windows 7","runtime":"Install only dependencies requested by the installer"}
+            ]
+          }
+          EOF
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -68,17 +133,22 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon :app:assembleDebug
 
-      - name: Verify APK identity
+      - name: Verify APK identity and package profiles
         run: |
           set -euo pipefail
           APK="$RUNNER_TEMP/winlator/app/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='id.nfsmodding.emulator'"
-          mkdir -p dist
+          mkdir -p dist/NFS-Modding-Profiles
           cp "$APK" dist/NFS-Modding-Emulator-ARM64-debug.apk
+          cp "$RUNNER_TEMP/winlator-profiles/"* dist/NFS-Modding-Profiles/
+          # Static checks ensure the Android input path remains wired in the engine.
+          grep -q 'dispatchKeyEvent(KeyEvent event)' "$RUNNER_TEMP/winlator/app/app/src/main/java/com/winlator/XServerDisplayActivity.java"
+          grep -q 'AppUtils.showKeyboard(this)' "$RUNNER_TEMP/winlator/app/app/src/main/java/com/winlator/XServerDisplayActivity.java"
+          grep -q 'onTouchEvent(MotionEvent event)' "$RUNNER_TEMP/winlator/app/app/src/main/java/com/winlator/widget/TouchpadView.java"
           sha256sum dist/NFS-Modding-Emulator-ARM64-debug.apk | tee dist/SHA256SUMS.txt
 
-      - name: Upload NFS Modding Emulator APK
+      - name: Upload NFS Modding Emulator APK and profiles
         uses: actions/upload-artifact@v4
         with:
           name: nfs-modding-emulator-arm64
