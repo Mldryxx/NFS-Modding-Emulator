@@ -328,6 +328,189 @@ jobs:
           s = s.replace(old_preset, new_preset, 1)
           p.write_text(s)
           PATCH
+          # Add a guided VC++ download-and-install flow through a child Wine session.
+          python3 - <<'PATCH2'
+          from pathlib import Path
+
+          detector = Path("app/src/main/java/com/winlator/core/RuntimeRequirementDetector.java")
+          d = detector.read_text()
+          replacements = {
+              'addIf(raw,found,"msvcr90","vc2008","Visual C++ 2008","msvcr90");':
+                  'addIf(raw,found,"msvcr90","vc2008","Visual C++ 2008","msvcr90","https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x86.exe","https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x64.exe");',
+              'addIf(raw,found,"msvcr100","vc2010","Visual C++ 2010","msvcr100");':
+                  'addIf(raw,found,"msvcr100","vc2010","Visual C++ 2010","msvcr100","https://download.microsoft.com/download/1/6/5/165255E7-1014-4D0A-B094-B6A430A6BFFC/vcredist_x86.exe","https://download.microsoft.com/download/1/6/5/165255E7-1014-4D0A-B094-B6A430A6BFFC/vcredist_x64.exe");',
+              'addIf(raw,found,"msvcr110","vc2012","Visual C++ 2012","msvcr110");':
+                  'addIf(raw,found,"msvcr110","vc2012","Visual C++ 2012","msvcr110","https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x86.exe","https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x64.exe");',
+              'addIf(raw,found,"msvcr120","vc2013","Visual C++ 2013","msvcr120");':
+                  'addIf(raw,found,"msvcr120","vc2013","Visual C++ 2013","msvcr120","https://aka.ms/highdpimfc2013x86enu","https://aka.ms/highdpimfc2013x64enu");',
+              'new Requirement("vc2015plus","Visual C++ 2015–2022","Impor vcruntime140/msvcp140 terdeteksi","https://aka.ms/vs/17/release/vc_redist.x86.exe","https://aka.ms/vs/17/release/vc_redist.x64.exe")':
+                  'new Requirement("vc2015plus","Visual C++ 2015–2022","Impor vcruntime140/msvcp140 terdeteksi","https://aka.ms/vc14/vc_redist.x86.exe","https://aka.ms/vc14/vc_redist.x64.exe")'
+          }
+          for old, new in replacements.items():
+              if old not in d: raise SystemExit("Runtime detector URL anchor missing: " + old[:55])
+              d = d.replace(old, new, 1)
+          old_add = '''              private static void addIf(String raw, Map<String,Requirement> out, String token, String id, String title, String dll) {
+                  if (raw.contains(token)) out.put(id,new Requirement(id,title,"Impor "+dll+" terdeteksi",null,null));
+              }'''
+          new_add = '''              private static void addIf(String raw, Map<String,Requirement> out, String token, String id, String title, String dll) {
+                  addIf(raw,out,token,id,title,dll,null,null);
+              }
+              private static void addIf(String raw, Map<String,Requirement> out, String token, String id, String title, String dll, String x86Url, String x64Url) {
+                  if (raw.contains(token)) out.put(id,new Requirement(id,title,"Impor "+dll+" terdeteksi",x86Url,x64Url));
+              }'''
+          if old_add not in d: raise SystemExit("Runtime detector addIf anchor missing")
+          d = d.replace(old_add, new_add, 1)
+          detector.write_text(d)
+
+          inventory = Path("app/src/main/java/com/winlator/core/RuntimeInventory.java")
+          inv = inventory.read_text()
+          inv_anchor = "              private RuntimeInventory() {}"
+          inv_method = '''              public boolean isPresent(String id) {
+                      String value = status(id);
+                      return value.startsWith("Ditemukan:") || value.startsWith(".NET terdeteksi:");
+                  }
+
+          '''
+          if inv_anchor not in inv: raise SystemExit("Runtime inventory anchor missing")
+          inv = inv.replace(inv_anchor, inv_method + inv_anchor, 1)
+          inventory.write_text(inv)
+
+          activity = Path("app/src/main/java/com/winlator/XServerDisplayActivity.java")
+          a = activity.read_text()
+          a = a.replace("import com.winlator.core.NfsModdingProfiles;", "import com.winlator.core.NfsModdingProfiles;\\nimport com.winlator.core.HttpUtils;", 1)
+          a = a.replace("private String launchProfileName;", "private String launchProfileName;\\n    private static final int RUNTIME_INSTALL_REQUEST_CODE = 0x4E52;\\n    private final ArrayList<RuntimeRequirementDetector.Requirement> runtimeInstallQueue = new ArrayList<>();\\n    private int runtimeInstallIndex = 0;\\n    private String runtimeInstallArchitecture = \\"x86\\";", 1)
+
+          a = a.replace("        runRuntimePreflight();",
+              '        if (getIntent().getBooleanExtra("skip_runtime_preflight", false)) startWineEnvironment(); else runRuntimePreflight();', 1)
+
+          inv_line = '''                          RuntimeInventory.Report installed = container != null
+                              ? RuntimeInventory.inspect(new File(container.getRootDir(), ".wine"))
+                              : null;'''
+          inv_new = inv_line + '''
+                          ArrayList<RuntimeRequirementDetector.Requirement> missing = new ArrayList<>();'''
+          if inv_line not in a: raise SystemExit("Activity inventory insertion anchor missing")
+          a = a.replace(inv_line, inv_new, 1)
+
+          status_line = '''                              message.append("\\\\nStatus Wine: ").append(installed != null
+                                  ? installed.status(req.id) : "Container belum tersedia");'''
+          status_new = status_line + '''
+                              if (installed == null || !installed.isPresent(req.id)) missing.add(req);'''
+          if status_line not in a: raise SystemExit("Activity inventory status anchor missing")
+          a = a.replace(status_line, status_new, 1)
+
+          summary_line = '''                          message.append("\\\\n\\\\nIni hanya petunjuk, bukan bukti runtime belum terpasang. Tahap ini belum mengunduh atau memasang runtime.");'''
+          summary_new = '''                          if (missing.isEmpty()) {
+                              startWineEnvironment();
+                              return;
+                          }
+          ''' + summary_line
+          if summary_line not in a: raise SystemExit("Activity missing-runtime summary anchor missing")
+          a = a.replace(summary_line, summary_new, 1)
+
+          old_dialog = '''                          new AlertDialog.Builder(this).setTitle("Pemeriksaan dependensi").setMessage(message.toString())
+                              .setNegativeButton("Batal", (d, w) -> finish())
+                              .setPositiveButton("Lanjutkan", (d, w) -> startWineEnvironment())
+                              .setCancelable(false).show();'''
+          new_dialog = '''                          AlertDialog.Builder dependencyDialog = new AlertDialog.Builder(this)
+                              .setTitle("Pemeriksaan dependensi").setMessage(message.toString())
+                              .setNegativeButton("Batal", (d, w) -> finish());
+                          boolean hasDownloadableRuntime = false;
+                          for (RuntimeRequirementDetector.Requirement req : missing) {
+                              String url = "x64".equals(result.architecture) ? req.x64Url : req.x86Url;
+                              if (url != null && !url.isEmpty()) { hasDownloadableRuntime = true; break; }
+                          }
+                          if (hasDownloadableRuntime) {
+                              dependencyDialog.setPositiveButton("Unduh & pasang VC++", (d, w) -> installMissingRuntimes(missing, result.architecture))
+                                  .setNeutralButton("Lanjutkan tanpa instalasi", (d, w) -> startWineEnvironment());
+                          }
+                          else dependencyDialog.setPositiveButton("Lanjutkan", (d, w) -> startWineEnvironment());
+                          dependencyDialog.setCancelable(false).show();'''
+          if old_dialog not in a: raise SystemExit("Activity dependency dialog anchor missing")
+          a = a.replace(old_dialog, new_dialog, 1)
+
+          method_anchor = "    @Override\\n    protected void attachBaseContext(Context newBase) {"
+          runtime_methods = r"""
+              private void installMissingRuntimes(ArrayList<RuntimeRequirementDetector.Requirement> missing, String architecture) {
+                  runtimeInstallQueue.clear();
+                  runtimeInstallArchitecture = "x64".equals(architecture) ? "x64" : "x86";
+                  for (RuntimeRequirementDetector.Requirement req : missing) {
+                      String url = "x64".equals(runtimeInstallArchitecture) ? req.x64Url : req.x86Url;
+                      if (url != null && !url.isEmpty()) runtimeInstallQueue.add(req);
+                  }
+                  runtimeInstallIndex = 0;
+                  downloadNextRuntime();
+              }
+
+              private void downloadNextRuntime() {
+                  if (runtimeInstallIndex >= runtimeInstallQueue.size()) {
+                      runtimeInstallQueue.clear();
+                      startWineEnvironment();
+                      return;
+                  }
+                  RuntimeRequirementDetector.Requirement req = runtimeInstallQueue.get(runtimeInstallIndex++);
+                  String url = "x64".equals(runtimeInstallArchitecture) ? req.x64Url : req.x86Url;
+                  if (url == null || url.isEmpty()) {
+                      downloadNextRuntime();
+                      return;
+                  }
+                  File directory = new File(container.getRootDir(), "drive_c/Temp/NFSRuntime");
+                  if (!directory.isDirectory() && !directory.mkdirs()) {
+                      runtimeInstallQueue.clear();
+                      startWineEnvironment();
+                      return;
+                  }
+                  File installerFile = new File(directory, req.id + "-" + runtimeInstallArchitecture + ".exe");
+                  HttpUtils.download(this, url, installerFile, (success) -> {
+                      if (!success) {
+                          runtimeInstallQueue.clear();
+                          new AlertDialog.Builder(this).setTitle("Unduhan runtime gagal")
+                              .setMessage("Paket " + req.title + " tidak berhasil diunduh. Aplikasi tetap dapat dicoba dijalankan.")
+                              .setNegativeButton("Batal", (d, w) -> finish())
+                              .setPositiveButton("Lanjutkan", (d, w) -> startWineEnvironment())
+                              .setCancelable(false).show();
+                          return;
+                      }
+                      Intent installerIntent = new Intent(this, XServerDisplayActivity.class);
+                      installerIntent.putExtra("container_id", container.id);
+                      installerIntent.putExtra("exec_path", installerFile.getAbsolutePath());
+                      installerIntent.putExtra("runtime_installer", true);
+                      installerIntent.putExtra("skip_runtime_preflight", true);
+                      startActivityForResult(installerIntent, RUNTIME_INSTALL_REQUEST_CODE);
+                  });
+              }
+
+          """
+          if method_anchor not in a: raise SystemExit("Activity runtime method anchor missing")
+          a = a.replace(method_anchor, runtime_methods + method_anchor, 1)
+
+          result_anchor = '''        super.onActivityResult(requestCode, resultCode, data);
+          if (requestCode == MainActivity.EDIT_INPUT_CONTROLS_REQUEST_CODE'''
+          result_new = '''        super.onActivityResult(requestCode, resultCode, data);
+          if (requestCode == RUNTIME_INSTALL_REQUEST_CODE) {
+              if (resultCode == Activity.RESULT_OK && runtimeInstallIndex < runtimeInstallQueue.size()) downloadNextRuntime();
+              else {
+                  runtimeInstallQueue.clear();
+                  startWineEnvironment();
+              }
+              return;
+          }
+          if (requestCode == MainActivity.EDIT_INPUT_CONTROLS_REQUEST_CODE'''
+          if result_anchor not in a: raise SystemExit("Activity result anchor missing")
+          a = a.replace(result_anchor, result_new, 1)
+
+          exit_anchor = '''        Intent intent = getIntent();
+          if (intent.hasExtra("exec_path")) {'''
+          exit_new = '''        Intent intent = getIntent();
+          if (intent.getBooleanExtra("runtime_installer", false)) {
+              setResult(Activity.RESULT_OK);
+              finish();
+              return;
+          }
+          if (intent.hasExtra("exec_path")) {'''
+          if exit_anchor not in a: raise SystemExit("runtime child exit anchor missing")
+          a = a.replace(exit_anchor, exit_new, 1)
+          activity.write_text(a)
+          PATCH2
           mkdir -p "$RUNNER_TEMP/winlator-profiles"
           cat > "$RUNNER_TEMP/winlator-profiles/README-ID.md" <<'EOF'
           # Profil aplikasi NFS Modding Workstation
