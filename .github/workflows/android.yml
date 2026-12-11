@@ -361,7 +361,7 @@ jobs:
           if "String x86Url, String x64Url" not in d:
               helper_start = d.index("private static void addIf(")
               helper_end = d.index("private static boolean containsAny", helper_start)
-              d = d[:helper_start] + new_add + "\\n" + d[helper_end:]
+              d = d[:helper_start] + new_add + "\n" + d[helper_end:]
           detector.write_text(d)
 
           inventory = Path("app/src/main/java/com/winlator/core/RuntimeInventory.java")
