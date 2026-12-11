@@ -381,7 +381,7 @@ jobs:
           activity = Path("app/src/main/java/com/winlator/XServerDisplayActivity.java")
           a = activity.read_text()
           a = a.replace("import com.winlator.core.NfsModdingProfiles;", "import com.winlator.core.NfsModdingProfiles;\nimport com.winlator.core.HttpUtils;", 1)
-          a = a.replace("private String launchProfileName;", "private String launchProfileName;\n    private static final int RUNTIME_INSTALL_REQUEST_CODE = 0x4E52;\n    private final ArrayList<RuntimeRequirementDetector.Requirement> runtimeInstallQueue = new ArrayList<>();\n    private int runtimeInstallIndex = 0;\n    private String runtimeInstallArchitecture = \\"x86\\";", 1)
+          a = a.replace("private String launchProfileName;", "private String launchProfileName;\n    private static final int RUNTIME_INSTALL_REQUEST_CODE = 0x4E52;\n    private final ArrayList<RuntimeRequirementDetector.Requirement> runtimeInstallQueue = new ArrayList<>();\n    private int runtimeInstallIndex = 0;\n    private String runtimeInstallArchitecture = \"x86\";", 1)
 
           a = a.replace("        runRuntimePreflight();",
               '        if (getIntent().getBooleanExtra("skip_runtime_preflight", false)) startWineEnvironment(); else runRuntimePreflight();', 1)
