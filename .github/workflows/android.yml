@@ -104,10 +104,10 @@ jobs:
                   String clrVersion=raw.contains("v2.0.50727") ? "2.0" : raw.contains("v4.0.30319") ? "4.x" : clr ? "unknown" : "";
                   Map<String,Requirement> found=new LinkedHashMap<>();
                   addIf(raw,found,"msvcr80","vc2005","Visual C++ 2005","msvcr80");
-                  addIf(raw,found,"msvcr90","vc2008","Visual C++ 2008","msvcr90");
+                  if (raw.contains("msvcr90")) found.put("vc2008",new Requirement("vc2008","Visual C++ 2008","Impor msvcr90 terdeteksi","https://download.microsoft.com/download/d/d/9/dd9a82d0-52ef-40db-8dab-795376989c03/vcredist_x86.exe","https://download.microsoft.com/download/d/d/9/dd9a82d0-52ef-40db-8dab-795376989c03/vcredist_x64.exe"));
                   addIf(raw,found,"msvcr100","vc2010","Visual C++ 2010","msvcr100");
-                  addIf(raw,found,"msvcr110","vc2012","Visual C++ 2012","msvcr110");
-                  addIf(raw,found,"msvcr120","vc2013","Visual C++ 2013","msvcr120");
+                  if (raw.contains("msvcr110")) found.put("vc2012",new Requirement("vc2012","Visual C++ 2012","Impor msvcr110 terdeteksi","https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x86.exe","https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x64.exe"));
+                  if (raw.contains("msvcr120")) found.put("vc2013",new Requirement("vc2013","Visual C++ 2013","Impor msvcr120 terdeteksi","https://aka.ms/highdpimfc2013x86enu","https://aka.ms/highdpimfc2013x64enu"));
                   if (containsAny(raw,"vcruntime140","msvcp140","concrt140")) found.put("vc2015plus",new Requirement("vc2015plus","Visual C++ 2015–2022","Impor vcruntime140/msvcp140 terdeteksi","https://aka.ms/vs/17/release/vc_redist.x86.exe","https://aka.ms/vs/17/release/vc_redist.x64.exe"));
                   List<Requirement> list=new ArrayList<>(found.values());
                   if (clr) {
