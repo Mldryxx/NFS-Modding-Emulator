@@ -110,7 +110,13 @@ jobs:
                   addIf(raw,found,"msvcr120","vc2013","Visual C++ 2013","msvcr120");
                   if (containsAny(raw,"vcruntime140","msvcp140","concrt140")) found.put("vc2015plus",new Requirement("vc2015plus","Visual C++ 2015–2022","Impor vcruntime140/msvcp140 terdeteksi","https://aka.ms/vs/17/release/vc_redist.x86.exe","https://aka.ms/vs/17/release/vc_redist.x64.exe"));
                   List<Requirement> list=new ArrayList<>(found.values());
-                  if (clr) list.add(new Requirement("dotnet-"+(clrVersion.isEmpty()?"unknown":clrVersion),"Microsoft .NET Framework","PE memiliki CLR header; versi metadata: "+(clrVersion.isEmpty()?"belum terbaca":clrVersion),null,null));
+                  if (clr) {
+                      String dotnetId = "dotnet-" + (clrVersion.isEmpty() ? "unknown" : clrVersion);
+                      String dotnet35 = "https://download.microsoft.com/download/2/0/e/20e90413-712f-438c-988e-fdaa79a8ac3d/dotnetfx35.exe";
+                      String dotnet48 = "https://download.microsoft.com/download/f/3/a/f3a6af84-da23-40a5-8d1c-49cc10c8e76f/NDP48-x86-x64-AllOS-ENU.exe";
+                      String dotnetUrl = "2.0".equals(clrVersion) ? dotnet35 : "4.x".equals(clrVersion) ? dotnet48 : null;
+                      list.add(new Requirement(dotnetId,"Microsoft .NET Framework","PE memiliki CLR header; versi metadata: "+(clrVersion.isEmpty()?"belum terbaca":clrVersion),dotnetUrl,dotnetUrl));
+                  }
                   return new Report(arch,clr,clrVersion,list);
               }
               private static void addIf(String raw, Map<String,Requirement> out, String token, String id, String title, String dll) {
@@ -416,9 +422,9 @@ jobs:
                               if (url != null && !url.isEmpty()) hasDownloadableRuntime = true;
                               if (req.id.equals("vc2005") || req.id.equals("vc2010")) hasBuiltinRuntime = true;
                           }
-                          if (result.dotNetClr) message.append("\\n.NET Framework terdeteksi; pemasangan otomatis untuk versi CLR ini belum diaktifkan.");
+                          if (result.dotNetClr) message.append("\\n.NET Framework terdeteksi; installer yang sesuai akan ditawarkan jika versi CLR terbaca.");
                           if (hasDownloadableRuntime) {
-                              dependencyDialog.setPositiveButton("Unduh & pasang VC++", (d, w) -> installMissingRuntimes(missing, result.architecture))
+                              dependencyDialog.setPositiveButton("Unduh & pasang runtime", (d, w) -> installMissingRuntimes(missing, result.architecture))
                                   .setNeutralButton("Lanjutkan tanpa instalasi", (d, w) -> startWineEnvironment());
                           }
                           else if (hasBuiltinRuntime) {
@@ -434,13 +440,14 @@ jobs:
 
           method_anchor = "    @Override\n    protected void attachBaseContext(Context newBase) {"
           runtime_methods = r"""
-              private void installBuiltinVCComponents(ArrayList<RuntimeRequirementDetector.Requirement> missing) {
+              private void applyBuiltinVCComponents(ArrayList<RuntimeRequirementDetector.Requirement> missing) {
                   boolean addVc2005 = false;
                   boolean addVc2010 = false;
                   for (RuntimeRequirementDetector.Requirement req : missing) {
                       if (req.id.equals("vc2005")) addVc2005 = true;
                       if (req.id.equals("vc2010")) addVc2010 = true;
                   }
+                  if (!addVc2005 && !addVc2010) return;
                   KeyValueSet desired = new KeyValueSet(wincomponents);
                   KeyValueSet applied = new KeyValueSet(container.getExtra("wincomponents", Container.FALLBACK_WINCOMPONENTS));
                   if (addVc2005) {
@@ -454,10 +461,15 @@ jobs:
                   container.putExtra("wincomponents", applied.toString());
                   container.saveData();
                   wincomponents = desired.toString();
+              }
+
+              private void installBuiltinVCComponents(ArrayList<RuntimeRequirementDetector.Requirement> missing) {
+                  applyBuiltinVCComponents(missing);
                   startWineEnvironment();
               }
 
               private void installMissingRuntimes(ArrayList<RuntimeRequirementDetector.Requirement> missing, String architecture) {
+                  applyBuiltinVCComponents(missing);
                   runtimeInstallQueue.clear();
                   runtimeInstallArchitecture = "x64".equals(architecture) ? "x64" : "x86";
                   for (RuntimeRequirementDetector.Requirement req : missing) {
