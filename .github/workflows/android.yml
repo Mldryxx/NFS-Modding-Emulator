@@ -420,7 +420,7 @@ jobs:
                           }
                           else dependencyDialog.setPositiveButton("Lanjutkan", (d, w) -> startWineEnvironment());
                           dependencyDialog.setCancelable(false).show();'''
-          dialog_start = a.index('message.append("\\\\n\\\\nIni hanya petunjuk')
+          dialog_start = a.index('message.append("\\n\\nIni hanya petunjuk')
           dialog_end = a.index('.setCancelable(false).show();', dialog_start) + len('.setCancelable(false).show();')
           a = a[:dialog_start] + new_dialog + a[dialog_end:]
 
