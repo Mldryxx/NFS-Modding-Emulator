@@ -364,21 +364,24 @@ jobs:
 
           inventory = Path("app/src/main/java/com/winlator/core/RuntimeInventory.java")
           inv = inventory.read_text()
-          inv_anchor = "              private RuntimeInventory() {}"
-          inv_method = '''              public boolean isPresent(String id) {
-                      String value = status(id);
-                      return value.startsWith("Ditemukan:") || value.startsWith(".NET terdeteksi:");
-                  }
-
+          inv_anchor = '''                  public String status(String id) {
+                          String value = status.get(id);
+                          return value != null ? value : "Belum ada pemeriksaan untuk komponen ini";
+                      }
           '''
-          if inv_anchor not in inv: raise SystemExit("Runtime inventory anchor missing")
-          inv = inv.replace(inv_anchor, inv_method + inv_anchor, 1)
+          inv_method = '''                  public boolean isPresent(String id) {
+                          String value = status(id);
+                          return value.startsWith("Ditemukan:") || value.startsWith(".NET terdeteksi:");
+                      }
+          '''
+          if inv_anchor not in inv: raise SystemExit("Runtime inventory report anchor missing")
+          inv = inv.replace(inv_anchor, inv_anchor + "\n" + inv_method, 1)
           inventory.write_text(inv)
 
           activity = Path("app/src/main/java/com/winlator/XServerDisplayActivity.java")
           a = activity.read_text()
-          a = a.replace("import com.winlator.core.NfsModdingProfiles;", "import com.winlator.core.NfsModdingProfiles;\\nimport com.winlator.core.HttpUtils;", 1)
-          a = a.replace("private String launchProfileName;", "private String launchProfileName;\\n    private static final int RUNTIME_INSTALL_REQUEST_CODE = 0x4E52;\\n    private final ArrayList<RuntimeRequirementDetector.Requirement> runtimeInstallQueue = new ArrayList<>();\\n    private int runtimeInstallIndex = 0;\\n    private String runtimeInstallArchitecture = \\"x86\\";", 1)
+          a = a.replace("import com.winlator.core.NfsModdingProfiles;", "import com.winlator.core.NfsModdingProfiles;\nimport com.winlator.core.HttpUtils;", 1)
+          a = a.replace("private String launchProfileName;", "private String launchProfileName;\n    private static final int RUNTIME_INSTALL_REQUEST_CODE = 0x4E52;\n    private final ArrayList<RuntimeRequirementDetector.Requirement> runtimeInstallQueue = new ArrayList<>();\n    private int runtimeInstallIndex = 0;\n    private String runtimeInstallArchitecture = \\"x86\\";", 1)
 
           a = a.replace("        runRuntimePreflight();",
               '        if (getIntent().getBooleanExtra("skip_runtime_preflight", false)) startWineEnvironment(); else runRuntimePreflight();', 1)
@@ -391,14 +394,14 @@ jobs:
           if inv_line not in a: raise SystemExit("Activity inventory insertion anchor missing")
           a = a.replace(inv_line, inv_new, 1)
 
-          status_line = '''                              message.append("\\\\nStatus Wine: ").append(installed != null
+          status_line = '''                              message.append("\\nStatus Wine: ").append(installed != null
                                   ? installed.status(req.id) : "Container belum tersedia");'''
           status_new = status_line + '''
                               if (installed == null || !installed.isPresent(req.id)) missing.add(req);'''
           if status_line not in a: raise SystemExit("Activity inventory status anchor missing")
           a = a.replace(status_line, status_new, 1)
 
-          summary_line = '''                          message.append("\\\\n\\\\nIni hanya petunjuk, bukan bukti runtime belum terpasang. Tahap ini belum mengunduh atau memasang runtime.");'''
+          summary_line = '''                          message.append("\\n\\nIni hanya petunjuk, bukan bukti runtime belum terpasang. Tahap ini belum mengunduh atau memasang runtime.");'''
           summary_new = '''                          if (missing.isEmpty()) {
                               startWineEnvironment();
                               return;
@@ -428,7 +431,7 @@ jobs:
           if old_dialog not in a: raise SystemExit("Activity dependency dialog anchor missing")
           a = a.replace(old_dialog, new_dialog, 1)
 
-          method_anchor = "    @Override\\n    protected void attachBaseContext(Context newBase) {"
+          method_anchor = "    @Override\n    protected void attachBaseContext(Context newBase) {"
           runtime_methods = r"""
               private void installMissingRuntimes(ArrayList<RuntimeRequirementDetector.Requirement> missing, String architecture) {
                   runtimeInstallQueue.clear();
