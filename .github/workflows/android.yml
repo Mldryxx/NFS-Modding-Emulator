@@ -53,6 +53,7 @@ jobs:
           replace('app/src/main/java/com/winlator/container/Container.java', 'public static final String DEFAULT_DXWRAPPER = DXWrappers.DXVK;', 'public static final String DEFAULT_DXWRAPPER = DXWrappers.WINED3D;')
           replace('app/src/main/java/com/winlator/box64/Box64Preset.java', 'public static final String DEFAULT = PERFORMANCE;', 'public static final String DEFAULT = INTERMEDIATE;')
           replace('app/src/main/java/com/winlator/container/Container.java', 'for (int i = 0; i < numProcessors; i++) cpuList += (!cpuList.isEmpty() ? "," : "")+i;', 'for (int i = 0; i < Math.min(numProcessors, 4); i++) cpuList += (!cpuList.isEmpty() ? "," : "")+i;')
+          PY
           # Add PE metadata/import inspection used by the runtime preflight flow.
           cat > app/src/main/java/com/winlator/core/RuntimeRequirementDetector.java <<'JAVA'
           package com.winlator.core;
