@@ -422,7 +422,6 @@ jobs:
                               if (url != null && !url.isEmpty()) hasDownloadableRuntime = true;
                               if (req.id.equals("vc2005") || req.id.equals("vc2010")) hasBuiltinRuntime = true;
                           }
-                          if (result.dotNetClr) message.append("\\n.NET Framework terdeteksi; installer yang sesuai akan ditawarkan jika versi CLR terbaca.");
                           if (hasDownloadableRuntime) {
                               dependencyDialog.setPositiveButton("Unduh & pasang runtime", (d, w) -> installMissingRuntimes(missing, result.architecture))
                                   .setNeutralButton("Lanjutkan tanpa instalasi", (d, w) -> startWineEnvironment());
