@@ -376,8 +376,9 @@ jobs:
                           return value.startsWith("Ditemukan:") || value.startsWith(".NET terdeteksi:");
                       }
           '''
-          if inv_anchor not in inv: raise SystemExit("Runtime inventory report anchor missing")
-          inv = inv.replace(inv_anchor, inv_anchor + "\n" + inv_method, 1)
+          if "public boolean isPresent(String id)" not in inv:
+              report_end = inv.index("              }\n\n              private RuntimeInventory()")
+              inv = inv[:report_end] + inv_method + "\n" + inv[report_end:]
           inventory.write_text(inv)
 
           activity = Path("app/src/main/java/com/winlator/XServerDisplayActivity.java")
