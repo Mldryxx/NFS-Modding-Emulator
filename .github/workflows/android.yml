@@ -214,7 +214,7 @@ jobs:
           from pathlib import Path
           p = Path("app/src/main/java/com/winlator/XServerDisplayActivity.java")
           s = p.read_text()
-          s = s.replace("private String screenEffectProfile;", "private String screenEffectProfile;\\n    private String launchProfileBox64Preset;\\n    private String launchProfileName;", 1)
+          s = s.replace("private String screenEffectProfile;", "private String screenEffectProfile;\n    private String launchProfileBox64Preset;\n    private String launchProfileName;", 1)
           s = s.replace("import android.app.Activity;", "import android.app.Activity;\nimport android.app.AlertDialog;\nimport com.winlator.core.RuntimeRequirementDetector;\nimport com.winlator.core.RuntimeInventory;\nimport com.winlator.core.NfsModdingProfiles;", 1)
           start = s.index("        Executors.newSingleThreadExecutor().execute(() -> {", s.index("        setupUI();"))
           setup = s.index("            setupXEnvironment();", start)
