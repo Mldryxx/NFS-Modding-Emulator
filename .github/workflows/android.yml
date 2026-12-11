@@ -456,7 +456,7 @@ jobs:
                       downloadNextRuntime();
                       return;
                   }
-                  File directory = new File(container.getRootDir(), "drive_c/Temp/NFSRuntime");
+                  File directory = new File(container.getRootDir(), ".wine/drive_c/Temp/NFSRuntime");
                   if (!directory.isDirectory() && !directory.mkdirs()) {
                       runtimeInstallQueue.clear();
                       startWineEnvironment();
