@@ -358,8 +358,10 @@ jobs:
               private static void addIf(String raw, Map<String,Requirement> out, String token, String id, String title, String dll, String x86Url, String x64Url) {
                   if (raw.contains(token)) out.put(id,new Requirement(id,title,"Impor "+dll+" terdeteksi",x86Url,x64Url));
               }'''
-          if old_add not in d: raise SystemExit("Runtime detector addIf anchor missing")
-          d = d.replace(old_add, new_add, 1)
+          if old_add in d:
+              d = d.replace(old_add, new_add, 1)
+          elif "String x86Url, String x64Url" not in d:
+              raise SystemExit("Runtime detector addIf helper missing")
           detector.write_text(d)
 
           inventory = Path("app/src/main/java/com/winlator/core/RuntimeInventory.java")
