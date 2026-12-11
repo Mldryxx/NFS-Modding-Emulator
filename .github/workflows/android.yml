@@ -525,17 +525,17 @@ jobs:
           """
           a = a[:result_pos] + result_handler + a[result_pos:]
 
-          exit_anchor = '''        Intent intent = getIntent();
-          if (intent.hasExtra("exec_path")) {'''
-          exit_new = '''        Intent intent = getIntent();
-          if (intent.getBooleanExtra("runtime_installer", false)) {
-              setResult(Activity.RESULT_OK);
-              finish();
-              return;
-          }
-          if (intent.hasExtra("exec_path")) {'''
-          if exit_anchor not in a: raise SystemExit("runtime child exit anchor missing")
-          a = a.replace(exit_anchor, exit_new, 1)
+          exit_start = a.index("private void exit()")
+          exit_marker = "Intent intent = getIntent();"
+          exit_pos = a.index(exit_marker, exit_start) + len(exit_marker)
+          exit_handler = """
+                  if (intent.getBooleanExtra("runtime_installer", false)) {
+                      setResult(Activity.RESULT_OK);
+                      finish();
+                      return;
+                  }
+          """
+          a = a[:exit_pos] + exit_handler + a[exit_pos:]
           activity.write_text(a)
           PATCH2
           mkdir -p "$RUNNER_TEMP/winlator-profiles"
