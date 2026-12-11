@@ -129,16 +129,10 @@ jobs:
           anchor = "import android.app.Activity;\n"
           if anchor not in s: raise SystemExit("Activity import anchor missing")
           s = s.replace(anchor, anchor + "import android.app.AlertDialog;\n", 1)
-          old_start = """        Executors.newSingleThreadExecutor().execute(() -> {
-              if (!isGenerateWineprefix()) {
-                  setupWineSystemFiles();
-                  extractGraphicsDriverFiles();
-                  changeWineAudioDriver();
-              }
-              setupXEnvironment();
-          });"""
-          if old_start not in s: raise SystemExit("startup executor block missing")
-          s = s.replace(old_start, "        runRuntimePreflight();", 1)
+          launch_start = s.index("        Executors.newSingleThreadExecutor().execute(() -> {", s.index("        setupUI();"))
+          setup_call = s.index("            setupXEnvironment();", launch_start)
+          launch_end = s.index("        });", setup_call) + len("        });")
+          s = s[:launch_start] + "        runRuntimePreflight();" + s[launch_end:]
           method_anchor = """    @Override
         protected void attachBaseContext(Context newBase) {"""
           method = r'''
