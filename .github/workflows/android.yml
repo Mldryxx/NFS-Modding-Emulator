@@ -43,8 +43,8 @@ jobs:
               p.write_text(s.replace(old, new, 1))
 
           replace('app/build.gradle', "applicationId 'com.winlator'", "applicationId 'com.mldryxx.nfsmodding.emulator2026'")
-          replace('app/build.gradle', 'versionCode 34', 'versionCode 103')
-          replace('app/build.gradle', 'versionName "11.3"', 'versionName "1.0.3-nfs"')
+          replace('app/build.gradle', 'versionCode 34', 'versionCode 108')
+          replace('app/build.gradle', 'versionName "11.3"', 'versionName "1.0.8-nfs"')
           replace('app/src/main/res/values/strings.xml', '<string name="app_name">Winlator</string>', '<string name="app_name">NFS Modding Workstation</string>')
           replace('app/src/main/res/values/strings.xml', '<string name="shortcuts">Shortcuts</string>', '<string name="shortcuts">Modding Tools</string>')
           replace('app/src/main/res/values/strings.xml', '<string name="containers">Containers</string>', '<string name="containers">Workspaces</string>')
@@ -220,7 +220,8 @@ jobs:
           from pathlib import Path
           p = Path("app/src/main/java/com/winlator/XServerDisplayActivity.java")
           s = p.read_text()
-          s = s.replace("private String screenEffectProfile;", "private String screenEffectProfile;\n    private String launchProfileBox64Preset;\n    private String launchProfileName;\n    private PreloaderDialog nfsStartupPreloader;\n    private volatile String nfsStartupStage = \"Menyiapkan Wine\";", 1)
+          s = s.replace("private String screenEffectProfile;", "private String screenEffectProfile;\n    private String launchProfileBox64Preset;\n    private String launchProfileName;\n    private PreloaderDialog nfsStartupPreloader;\n    private volatile String nfsStartupStage = \"Menyiapkan Wine\";\n    private volatile boolean nfsStartupWindowShown = false;\n    private final android.os.Handler nfsStartupHandler = new android.os.Handler(android.os.Looper.getMainLooper());\n    private final Runnable nfsStartupWatchdog = () -> { if (!nfsStartupWindowShown && !isFinishing() && !isDestroyed()) new AlertDialog.Builder(this).setTitle(\"Wine belum siap\").setMessage(\"Desktop Wine belum muncul setelah 120 detik. Tahap terakhir: \" + nfsStartupStage + \". Periksa ruang penyimpanan dan log Wine/Box64.\").setPositiveButton(\"Tunggu lagi\", (d, w) -> nfsStartupHandler.postDelayed(nfsStartupWatchdog, 120000)).setNegativeButton(\"Tutup\", (d, w) -> finish()).setCancelable(false).show(); };", 1)
+          s = s.replace("preloaderDialog.closeOnUiThread();\n                    flags[0] = true;", "preloaderDialog.closeOnUiThread();\n                    nfsStartupWindowShown = true;\n                    nfsStartupHandler.removeCallbacks(nfsStartupWatchdog);\n                    flags[0] = true;", 1)
           s = s.replace("import android.app.Activity;", "import android.app.Activity;\nimport android.app.AlertDialog;\nimport com.winlator.core.RuntimeRequirementDetector;\nimport com.winlator.core.RuntimeInventory;\nimport com.winlator.core.NfsModdingProfiles;", 1)
           s = s.replace("        final PreloaderDialog preloaderDialog = new PreloaderDialog(this);", "        final PreloaderDialog preloaderDialog = new PreloaderDialog(this);\n        nfsStartupPreloader = preloaderDialog;", 1)
           start = s.index("        Executors.newSingleThreadExecutor().execute(() -> {", s.index("        setupUI();"))
@@ -230,6 +231,9 @@ jobs:
           anchor = "    @Override\n    protected void attachBaseContext(Context newBase) {"
           method = r"""
               private void startWineEnvironment() {
+                  nfsStartupWindowShown = false;
+                  nfsStartupHandler.removeCallbacks(nfsStartupWatchdog);
+                  nfsStartupHandler.postDelayed(nfsStartupWatchdog, 120000);
                   Executors.newSingleThreadExecutor().execute(() -> {
                       try {
                           if (rootFS == null || !rootFS.isValid()) {
