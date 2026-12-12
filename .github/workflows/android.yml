@@ -646,7 +646,7 @@ jobs:
           process = Path("app/src/main/java/com/winlator/core/ProcessHelper.java")
           p = process.read_text()
           old = "        catch (Exception e) {}\n        return pid;"
-          new = "        catch (Exception e) { android.util.Log.e(\\"NFSProcess\\", \\"Failed to spawn guest process: \\" + command, e); }\n        return pid;"
+          new = '        catch (Exception e) { android.util.Log.e("NFSProcess", "Failed to spawn guest process: " + command, e); }\\n        return pid;'
           if old not in p: raise SystemExit("ProcessHelper catch anchor missing")
           p = p.replace(old, new, 1)
           process.write_text(p)
