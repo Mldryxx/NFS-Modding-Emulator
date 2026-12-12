@@ -643,32 +643,28 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
+          import re
+
           process = Path("app/src/main/java/com/winlator/core/ProcessHelper.java")
           p = process.read_text()
-          old = """            Map<String, String> environment = processBuilder.environment();
-            for (String name : envVars) environment.put(name, envVars.get(name));"""
-          new = """            Map<String, String> environment = processBuilder.environment();
-            if (envVars != null) {
-                for (String name : envVars) environment.put(name, envVars.get(name));
-            }"""
-          if old not in p: raise SystemExit("ProcessHelper environment anchor missing")
-          p = p.replace(old, new, 1)
-          old = "        catch (Exception e) {}\n        return pid;"
-          new = '        catch (Exception e) { lastExecError = "command=" + command + ", cwd=" + workingDir + ", error=" + e.getClass().getName() + ": " + e.getMessage(); android.util.Log.e("NFSProcess", "Failed to spawn guest process: " + lastExecError, e); }\n        return pid;'
-          if old not in p: raise SystemExit("ProcessHelper catch anchor missing")
-          p = p.replace(old, new, 1)
+          pattern = r'(?m)^([ \\t]*)Map<String, String> environment = processBuilder\\.environment\\(\\);\\n[ \\t]*for \\(String name : envVars\\) environment\\.put\\(name, envVars\\.get\\(name\\)\\);'
+          repl = r'\\1Map<String, String> environment = processBuilder.environment();\\n\\1if (envVars != null) {\\n\\1    for (String name : envVars) environment.put(name, envVars.get(name));\\n\\1}'
+          p, count = re.subn(pattern, repl, p, count=1)
+          if count != 1: raise SystemExit("ProcessHelper environment block not found")
           marker = "    private static final ArrayList<Callback<String>> debugCallbacks = new ArrayList<>();"
-          if marker not in p: raise SystemExit("ProcessHelper field anchor missing")
-          p = p.replace(marker, marker + '\n    private static volatile String lastExecError = "Belum ada detail kegagalan.";\\n    public static String getLastExecError() { return lastExecError; }', 1)
+          if marker not in p: raise SystemExit("ProcessHelper field marker missing")
+          if "getLastExecError()" not in p:
+              p = p.replace(marker, marker + '\\n    private static volatile String lastExecError = "Belum ada detail kegagalan.";\\n    public static String getLastExecError() { return lastExecError; }', 1)
+          p, count = re.subn(r'(?m)^([ \\t]*)catch \\(Exception e\\) \\{\\}\\n([ \\t]*)return pid;', r'\\1catch (Exception e) { lastExecError = "command=" + command + ", cwd=" + workingDir + ", error=" + e.getClass().getName() + ": " + e.getMessage(); android.util.Log.e("NFSProcess", "Failed to spawn guest process: " + lastExecError, e); }\\n\\2return pid;', p, count=1)
+          if count != 1: raise SystemExit("ProcessHelper catch block not found")
           process.write_text(p)
 
           launcher = Path("app/src/main/java/com/winlator/xenvironment/components/GuestProgramLauncherComponent.java")
           g = launcher.read_text()
-          old = "            pid = execGuestProgram();\n        }"
-          new = "            pid = execGuestProgram();\n            if (pid == -1 && terminationCallback != null) terminationCallback.call(-1);\n        }"
+          old = "            pid = execGuestProgram();\\n        }"
+          new = "            pid = execGuestProgram();\\n            if (pid == -1 && terminationCallback != null) terminationCallback.call(-1);\\n        }"
           if old not in g: raise SystemExit("GuestProgramLauncher start anchor missing")
-          g = g.replace(old, new, 1)
-          launcher.write_text(g)
+          launcher.write_text(g.replace(old, new, 1))
 
           activity = Path("app/src/main/java/com/winlator/XServerDisplayActivity.java")
           a = activity.read_text()
@@ -685,8 +681,7 @@ jobs:
                       else exit();
                   });"""
           if old not in a: raise SystemExit("termination callback anchor missing")
-          a = a.replace(old, new, 1)
-          activity.write_text(a)
+          activity.write_text(a.replace(old, new, 1))
           PY
 
       - name: Set up JDK 17
