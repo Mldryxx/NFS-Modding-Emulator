@@ -643,45 +643,28 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
           process = Path("app/src/main/java/com/winlator/core/ProcessHelper.java")
           p = process.read_text()
-          pattern = r'(?m)^([ \\t]*)Map<String, String> environment = processBuilder\\.environment\\(\\);\\n[ \\t]*for \\(String name : envVars\\) environment\\.put\\(name, envVars\\.get\\(name\\)\\);'
-          repl = r'\\1Map<String, String> environment = processBuilder.environment();\\n\\1if (envVars != null) {\\n\\1    for (String name : envVars) environment.put(name, envVars.get(name));\\n\\1}'
-          p, count = re.subn(pattern, repl, p, count=1)
-          if count != 1: raise SystemExit("ProcessHelper environment block not found")
+          line = "            for (String name : envVars) environment.put(name, envVars.get(name));"
+          if line not in p: raise SystemExit("ProcessHelper envVars iteration not found")
+          p = p.replace(line, """            if (envVars != null) {
+                          for (String name : envVars) environment.put(name, envVars.get(name));
+                      }""", 1)
           marker = "    private static final ArrayList<Callback<String>> debugCallbacks = new ArrayList<>();"
           if marker not in p: raise SystemExit("ProcessHelper field marker missing")
-          if "getLastExecError()" not in p:
-              p = p.replace(marker, marker + '\\n    private static volatile String lastExecError = "Belum ada detail kegagalan.";\\n    public static String getLastExecError() { return lastExecError; }', 1)
-          p, count = re.subn(r'(?m)^([ \\t]*)catch \\(Exception e\\) \\{\\}\\n([ \\t]*)return pid;', r'\\1catch (Exception e) { lastExecError = "command=" + command + ", cwd=" + workingDir + ", error=" + e.getClass().getName() + ": " + e.getMessage(); android.util.Log.e("NFSProcess", "Failed to spawn guest process: " + lastExecError, e); }\\n\\2return pid;', p, count=1)
-          if count != 1: raise SystemExit("ProcessHelper catch block not found")
+          p = p.replace(marker, marker + """
+              private static volatile String lastExecError = "Belum ada detail kegagalan.";
+              public static String getLastExecError() { return lastExecError; }""", 1)
+          old = "        catch (Exception e) {}"
+          new = """        catch (Exception e) {
+                      lastExecError = "command=" + command + ", cwd=" + workingDir + ", error=" + e.getClass().getName() + ": " + e.getMessage();
+                      android.util.Log.e("NFSProcess", "Failed to spawn guest process: " + lastExecError, e);
+                  }"""
+          if old not in p: raise SystemExit("ProcessHelper silent catch not found")
+          p = p.replace(old, new, 1)
           process.write_text(p)
-
-          launcher = Path("app/src/main/java/com/winlator/xenvironment/components/GuestProgramLauncherComponent.java")
-          g = launcher.read_text()
-          old = "            pid = execGuestProgram();\\n        }"
-          new = "            pid = execGuestProgram();\\n            if (pid == -1 && terminationCallback != null) terminationCallback.call(-1);\\n        }"
-          if old not in g: raise SystemExit("GuestProgramLauncher start anchor missing")
-          launcher.write_text(g.replace(old, new, 1))
-
-          activity = Path("app/src/main/java/com/winlator/XServerDisplayActivity.java")
-          a = activity.read_text()
-          old = "guestProgramLauncherComponent.setTerminationCallback((status) -> exit());"
-          new = """guestProgramLauncherComponent.setTerminationCallback((status) -> {
-                      if (status == -1) runOnUiThread(() -> {
-                          nfsStartupHandler.removeCallbacks(nfsStartupWatchdog);
-                          if (nfsStartupPreloader != null) nfsStartupPreloader.close();
-                          if (isFinishing() || isDestroyed()) return;
-                          new AlertDialog.Builder(this).setTitle("Box64 gagal dijalankan")
-                              .setMessage("Android gagal memulai proses Box64/Wine.\\n\\nDetail: " + ProcessHelper.getLastExecError() + "\\n\\nPeriksa ruang penyimpanan internal dan instalasi RootFS.")
-                              .setPositiveButton("Tutup", (d, w) -> finish()).setCancelable(false).show();
-                      });
-                      else exit();
-                  });"""
-          if old not in a: raise SystemExit("termination callback anchor missing")
-          activity.write_text(a.replace(old, new, 1))
+          print("ProcessHelper patched: null-safe environment and exception logging")
           PY
 
       - name: Set up JDK 17
