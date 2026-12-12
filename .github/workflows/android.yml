@@ -637,6 +637,47 @@ jobs:
           }
           EOF
 
+      - name: Fix silent Box64 process launch failure
+        working-directory: ${{ runner.temp }}/winlator/app
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          process = Path("app/src/main/java/com/winlator/core/ProcessHelper.java")
+          p = process.read_text()
+          old = "        catch (Exception e) {}\n        return pid;"
+          new = "        catch (Exception e) { android.util.Log.e(\\"NFSProcess\\", \\"Failed to spawn guest process: \\" + command, e); }\n        return pid;"
+          if old not in p: raise SystemExit("ProcessHelper catch anchor missing")
+          p = p.replace(old, new, 1)
+          process.write_text(p)
+
+          launcher = Path("app/src/main/java/com/winlator/xenvironment/components/GuestProgramLauncherComponent.java")
+          g = launcher.read_text()
+          old = "            pid = execGuestProgram();\n        }"
+          new = "            pid = execGuestProgram();\n            if (pid == -1 && terminationCallback != null) terminationCallback.call(-1);\n        }"
+          if old not in g: raise SystemExit("GuestProgramLauncher start anchor missing")
+          g = g.replace(old, new, 1)
+          launcher.write_text(g)
+
+          activity = Path("app/src/main/java/com/winlator/XServerDisplayActivity.java")
+          a = activity.read_text()
+          old = "guestProgramLauncherComponent.setTerminationCallback((status) -> exit());"
+          new = """guestProgramLauncherComponent.setTerminationCallback((status) -> {
+                      if (status == -1) runOnUiThread(() -> {
+                          nfsStartupHandler.removeCallbacks(nfsStartupWatchdog);
+                          if (nfsStartupPreloader != null) nfsStartupPreloader.close();
+                          if (isFinishing() || isDestroyed()) return;
+                          new AlertDialog.Builder(this).setTitle("Box64 gagal dijalankan")
+                              .setMessage("Android gagal memulai proses Box64/Wine. Lihat log NFSProcess untuk detail penyebabnya.\\n\\nPeriksa ruang penyimpanan internal dan instalasi RootFS.")
+                              .setPositiveButton("Tutup", (d, w) -> finish()).setCancelable(false).show();
+                      });
+                      else exit();
+                  });"""
+          if old not in a: raise SystemExit("termination callback anchor missing")
+          a = a.replace(old, new, 1)
+          activity.write_text(a)
+          PY
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
