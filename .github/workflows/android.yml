@@ -653,13 +653,13 @@ jobs:
             }"""
           if old not in p: raise SystemExit("ProcessHelper environment anchor missing")
           p = p.replace(old, new, 1)
-          old = "        catch (Exception e) {}\\n        return pid;"
-          new = '        catch (Exception e) { lastExecError = "command=" + command + ", cwd=" + workingDir + ", error=" + e.getClass().getName() + ": " + e.getMessage(); android.util.Log.e("NFSProcess", "Failed to spawn guest process: " + lastExecError, e); }\\n        return pid;'
+          old = "        catch (Exception e) {}\n        return pid;"
+          new = '        catch (Exception e) { lastExecError = "command=" + command + ", cwd=" + workingDir + ", error=" + e.getClass().getName() + ": " + e.getMessage(); android.util.Log.e("NFSProcess", "Failed to spawn guest process: " + lastExecError, e); }\n        return pid;'
           if old not in p: raise SystemExit("ProcessHelper catch anchor missing")
           p = p.replace(old, new, 1)
           marker = "    private static final ArrayList<Callback<String>> debugCallbacks = new ArrayList<>();"
           if marker not in p: raise SystemExit("ProcessHelper field anchor missing")
-          p = p.replace(marker, marker + '\\n    private static volatile String lastExecError = "Belum ada detail kegagalan.";\\n    public static String getLastExecError() { return lastExecError; }', 1)
+          p = p.replace(marker, marker + '\n    private static volatile String lastExecError = "Belum ada detail kegagalan.";\\n    public static String getLastExecError() { return lastExecError; }', 1)
           process.write_text(p)
 
           launcher = Path("app/src/main/java/com/winlator/xenvironment/components/GuestProgramLauncherComponent.java")
